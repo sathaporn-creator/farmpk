@@ -1125,7 +1125,7 @@
 
     #hof-floating-root {
       z-index: 15 !important;
-      /* บังคับให้ปุ่ม ทำเนียบ Top 3 อยู่ใต้หน้าต่างแชทเช่นกัน */
+      /* บังคับให้ปุ่ม Hall of Fame อยู่ใต้หน้าต่างแชทเช่นกัน */
     }
 
     #btn-toggle-status {
@@ -6228,7 +6228,7 @@ function toggleStatusCard() {
   if (!panel || !btn) return;
 
   if (isStatusCardOpen) {
-    // ปิดกล่อง "ทำเนียบ Top 3" อัตโนมัติถ้าเปิดค้างอยู่ จะได้ไม่ทับกันกลางจอ
+    // ปิดกล่อง "Hall of Fame" อัตโนมัติถ้าเปิดค้างอยู่ จะได้ไม่ทับกันกลางจอ
     const hofPanel = document.getElementById('hof-monument-panel');
     const hofBtn = document.getElementById('btn-hof-toggle');
     const hofArrow = document.getElementById('hof-toggle-arrow');
@@ -6247,7 +6247,7 @@ function toggleStatusCard() {
   }
 }
 
-// ปิดการ์ดสเตตัสอัตโนมัติ เมื่อผู้เล่นกดปุ่มเปิด "ทำเนียบ Top 3"
+// ปิดการ์ดสเตตัสอัตโนมัติ เมื่อผู้เล่นกดปุ่มเปิด "Hall of Fame"
 document.getElementById('btn-hof-toggle')?.addEventListener('click', () => {
   if (isStatusCardOpen) {
     toggleStatusCard();
@@ -6393,7 +6393,7 @@ function renderStatusCard() {
     toggleStatusCard();
    }
 
-    // 2. ปิดแผงทำเนียบ Top 3 เมื่อแตะนอกกรอบ
+    // 2. ปิดแผงHall of Fame เมื่อแตะนอกกรอบ
      const hofWrap = document.getElementById('hof-floating-root');
    const hofPanel = document.getElementById('hof-monument-panel');
     const hofBtn = document.getElementById('btn-hof-toggle');
@@ -6762,7 +6762,7 @@ const DEFAULT_PRICES = {
     <button id="btn-hof-toggle" type="button" aria-expanded="false"
     style="display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:12px;border:1px solid rgba(255,212,59,0.65);background:linear-gradient(135deg,rgba(24,30,48,0.92),rgba(48,36,16,0.92));color:#ffd43b;font-weight:700;font-size:11.5px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.35);pointer-events:auto;">
     <span>🏛️</span>
-    <span>ทำเนียบ Top 3</span>
+    <span>Hall of Fame</span>
     <span id="hof-toggle-arrow" style="font-size:10px;opacity:0.9;">▼</span>
   </button>
 
@@ -6771,56 +6771,68 @@ const DEFAULT_PRICES = {
       style="display:none;margin-top:6px;width:255px;padding:10px 12px;border-radius:14px;background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);border:1px solid rgba(255,212,59,0.35);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.45);">
       <div
         style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:6px;">
-        <span id="hof-panel-title" style="font-weight:700;font-size:13.5px;color:#ffd43b;">🏛️ ทำเนียบเกียรติยศ Top 3</span>
-        <div style="display:flex;gap:5px;">
-          <button id="btn-hof-refresh" type="button" title="รีเฟรชอันดับ"
-            style="background:rgba(255,255,255,0.12);color:#fff;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px;">↻</button>
-          <button id="btn-hof-close" type="button" title="ปิดหน้าต่าง"
-            style="background:rgba(255,107,107,0.2);color:#ff8787;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px;font-weight:700;">✕</button>
-        </div>
+        <span id="hof-panel-title" style="font-weight:700;font-size:13.5px;color:#ffd43b;">🏛️ Hall of Fame</span>
+      <div style="display:flex;gap:5px;">
+        <button id="btn-hof-refresh" type="button" title="รีเฟรชอันดับ"
+          style="background:rgba(255,255,255,0.12);color:#fff;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px;">↻</button>
+        <button id="btn-hof-close" type="button" title="ปิดหน้าต่าง"
+          style="background:rgba(255,107,107,0.2);color:#ff8787;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px;font-weight:700;">✕</button>
       </div>
+    </div>
 
-      <!-- ปุ่มสลับหมวดหมู่: เศรษฐีบริจาค vs ฟาร์มยอดนิยม -->
-      <div style="display:flex;gap:5px;margin-bottom:8px;">
-        <button id="hof-tab-donate" type="button" onclick="switchHofCategory('donate')"
-          style="flex:1;padding:4px 6px;border-radius:7px;border:1px solid rgba(255,212,59,0.5);background:rgba(255,212,59,0.2);color:#ffd43b;font-size:11.5px;font-weight:700;cursor:pointer;">💰 เศรษฐีบริจาค</button>
-        <button id="hof-tab-popular" type="button" onclick="switchHofCategory('popular')"
-          style="flex:1;padding:4px 6px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#dfe6e9;font-size:11.5px;font-weight:700;cursor:pointer;">❤️ ฟาร์มยอดนิยม</button>
+    <!-- ปุ่มสลับหมวดหมู่: บริจาค vs ยอดนิยม vs ตกปลา -->
+    <div style="display:flex;gap:4px;margin-bottom:8px;">
+      <button id="hof-tab-donate" type="button" onclick="switchHofCategory('donate')"
+        style="flex:1;padding:4px 4px;border-radius:7px;border:1px solid rgba(255,212,59,0.5);background:rgba(255,212,59,0.2);color:#ffd43b;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">💰 บริจาค</button>
+      <button id="hof-tab-popular" type="button" onclick="switchHofCategory('popular')"
+        style="flex:1;padding:4px 4px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#dfe6e9;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">❤️ ยอดนิยม</button>
+      <button id="hof-tab-fishing" type="button" onclick="switchHofCategory('fishing')"
+        style="flex:1;padding:4px 4px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#dfe6e9;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🎣 ตกปลา</button>
+    </div>
+
+    <!-- แสดงอันดับ 1-3 -->
+    <div id="hof-top3-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;min-height:64px;">
+      <div style="opacity:0.75;font-size:12px;">กำลังโหลดอันดับ...</div>
+    </div>
+
+    <!-- โซนสรุปสถิติตกปลา (แสดงเมื่อเลือกแท็บตกปลา) -->
+    <div id="hof-fishing-footer" style="display:none;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#bae6fd;margin-bottom:6px;">
+        <span>🐟 สมุดภาพของคุณ:</span>
+        <b id="hof-my-fishing-stat" style="color:#7dd3fc;font-size:12.5px;">0/24 ชนิด (0 ตัว)</b>
       </div>
+      <button type="button" onclick="if(typeof openFishingModal==='function')openFishingModal('pond')"
+        style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.18);color:#e0f2fe;font-weight:700;font-size:12px;cursor:pointer;">🎣 ไปที่บ่อตกปลา</button>
+    </div>
 
-      <!-- แสดงอันดับ 1-3 -->
-      <div id="hof-top3-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;min-height:64px;">
-        <div style="opacity:0.75;font-size:12px;">กำลังโหลดอันดับ...</div>
+    <!-- โซนสรุปยอดไลก์และแก้ไขป้ายหน้าบ้าน (แสดงเมื่อเลือกแท็บฟาร์มยอดนิยม) -->
+    <div id="hof-popular-footer" style="display:none;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#ff9ff3;margin-bottom:6px;">
+        <span>❤️ คะแนนป๊อปปูลาร์ของคุณ:</span>
+        <b id="hof-my-likes-count" style="color:#ff6b81;font-size:13px;">0 ถูกใจ</b>
       </div>
+      <button type="button" onclick="openSignboardModal()"
+        style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:12px;cursor:pointer;">🪧 แก้ไขข้อความป้ายหน้าบ้าน</button>
+    </div>
 
-      <!-- โซนสรุปยอดไลก์และแก้ไขป้ายหน้าบ้าน (แสดงเมื่อเลือกแท็บฟาร์มยอดนิยม) -->
-      <div id="hof-popular-footer" style="display:none;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#ff9ff3;margin-bottom:6px;">
-          <span>❤️ คะแนนป๊อปปูลาร์ของคุณ:</span>
-          <b id="hof-my-likes-count" style="color:#ff6b81;font-size:13px;">0 ถูกใจ</b>
-        </div>
-        <button type="button" onclick="openSignboardModal()"
-          style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:12px;cursor:pointer;">🪧 แก้ไขข้อความป้ายหน้าบ้าน</button>
-      </div>
-
-      <!-- โซนบริจาคเหรียญ -->
-      <div id="hof-donate-footer" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
-        <div style="font-size:11px;color:#dfe6e9;margin-bottom:5px;">บริจาคเหรียญชิงมงกุฎบนเกาะ</div>
-        <div style="display:flex;gap:5px;margin-bottom:6px;">
-          <button type="button" class="hof-quick-btn" data-amt="500"
+    <!-- โซนบริจาคเหรียญ -->
+    <div id="hof-donate-footer" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
+      <div style="font-size:11px;color:#dfe6e9;margin-bottom:5px;">บริจาคเหรียญชิงมงกุฎบนเกาะ</div>
+      <div style="display:flex;gap:5px;margin-bottom:6px;">
+        <button type="button" class="hof-quick-btn" data-amt="500"
           style="flex:1;padding:4px 0;border-radius:6px;border:1px solid rgba(255,212,59,0.35);background:rgba(255,212,59,0.12);color:#ffe066;font-size:11px;cursor:pointer;">+500</button>
-          <button type="button" class="hof-quick-btn" data-amt="2000"
+        <button type="button" class="hof-quick-btn" data-amt="2000"
           style="flex:1;padding:4px 0;border-radius:6px;border:1px solid rgba(255,212,59,0.35);background:rgba(255,212,59,0.12);color:#ffe066;font-size:11px;cursor:pointer;">+2,000</button>
-          <button type="button" class="hof-quick-btn" data-amt="10000"
+        <button type="button" class="hof-quick-btn" data-amt="10000"
           style="flex:1;padding:4px 0;border-radius:6px;border:1px solid rgba(255,212,59,0.35);background:rgba(255,212,59,0.12);color:#ffe066;font-size:11px;cursor:pointer;">+10k</button>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <input id="hof-donate-input" type="number" min="1" step="100" value="500"
-          style="width:105px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(0,0,0,0.4);color:#fff;font-size:13px;">
-          <button id="btn-hof-donate" type="button"
-          style="flex:1;padding:5px 10px;border-radius:8px;border:none;background:linear-gradient(135deg,#f59f00,#fcc419);color:#1a1a1a;font-weight:700;font-size:13px;cursor:pointer;">บริจาค</button>
-        </div>
       </div>
+      <div style="display:flex;gap:6px;">
+        <input id="hof-donate-input" type="number" min="1" step="100" value="500"
+          style="width:105px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(0,0,0,0.4);color:#fff;font-size:13px;">
+        <button id="btn-hof-donate" type="button"
+          style="flex:1;padding:5px 10px;border-radius:8px;border:none;background:linear-gradient(135deg,#f59f00,#fcc419);color:#1a1a1a;font-weight:700;font-size:13px;cursor:pointer;">บริจาค</button>
+      </div>
+    </div>
     </div>
   </div>
 
@@ -7152,39 +7164,145 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
           .likeFriendFarm(state.token, targetId);
       };
 
-      window.switchHofCategory = function (cat) {
-        currentHofCategory = cat === 'popular' ? 'popular' : 'donate';
-        const btnDonate = document.getElementById('hof-tab-donate');
-        const btnPopular = document.getElementById('hof-tab-popular');
-        const donateFooter = document.getElementById('hof-donate-footer');
-        const popularFooter = document.getElementById('hof-popular-footer');
+// เปลี่ยนชื่อปุ่มด้านบนเป็น Hall of Fame อัตโนมัติ
+  (function renameHofToggleBtn() {
+    const btn = document.getElementById('btn-hof-toggle');
+    if (btn) btn.innerHTML = '🏛️ Hall of Fame <span id="hof-toggle-arrow">▼</span>';
+  })();
 
-        if (btnDonate && btnPopular) {
-          if (currentHofCategory === 'donate') {
-            btnDonate.style.background = 'rgba(255,212,59,0.22)';
-            btnDonate.style.borderColor = 'rgba(255,212,59,0.55)';
-            btnDonate.style.color = '#ffd43b';
-            btnPopular.style.background = 'rgba(255,255,255,0.06)';
-            btnPopular.style.borderColor = 'rgba(255,255,255,0.15)';
-            btnPopular.style.color = '#dfe6e9';
-          } else {
-            btnPopular.style.background = 'rgba(255,107,129,0.25)';
-            btnPopular.style.borderColor = 'rgba(255,107,129,0.6)';
-            btnPopular.style.color = '#ff8787';
-            btnDonate.style.background = 'rgba(255,255,255,0.06)';
-            btnDonate.style.borderColor = 'rgba(255,255,255,0.15)';
-            btnDonate.style.color = '#dfe6e9';
-          }
-        }
-        if (donateFooter) donateFooter.style.display = currentHofCategory === 'donate' ? 'block' : 'none';
-        if (popularFooter) popularFooter.style.display = currentHofCategory === 'popular' ? 'block' : 'none';
+  window.renderFishingHallOfFame = function () {
+    const container = document.getElementById('hof-top3-list');
+    const myStatEl = document.getElementById('hof-my-fishing-stat');
+    const totalSpeciesMax = (typeof FISH_CATALOG !== 'undefined' && Array.isArray(FISH_CATALOG)) ? FISH_CATALOG.length : 24;
 
-        if (currentHofCategory === 'donate') {
-          renderHallOfFameTop3(state.hallOfFameTop3 || []);
-        } else {
-          renderHallOfFameTop3(state.hallOfFamePopularTop3 || []);
-        }
-      };
+    const myFish = (typeof getFishingState === 'function')
+      ? getFishingState()
+      : (typeof state !== 'undefined' && state.fishing ? state.fishing : {});
+    const mySpecies = Object.keys(myFish.encyclopedia || {}).length;
+    const myCaught = Number(myFish.totalCaught || 0);
+    const myLegend = Number(myFish.legendaryCaught || 0);
+
+    if (myStatEl) {
+      myStatEl.textContent = `${mySpecies}/${totalSpeciesMax} ชนิด (${myCaught.toLocaleString()} ตัว)`;
+    }
+
+    if (!container) return;
+
+    const playerMap = new Map();
+    const addEntry = (id, name, fishObj) => {
+      if (!fishObj || typeof fishObj !== 'object') return;
+      const speciesCount = Array.isArray(fishObj.encyclopedia)
+        ? fishObj.encyclopedia.length
+        : (typeof fishObj.speciesCount === 'number' ? fishObj.speciesCount : Object.keys(fishObj.encyclopedia || {}).length);
+      const totalCaught = Number(fishObj.totalCaught || 0);
+      const legendaryCaught = Number(fishObj.legendaryCaught || 0);
+      if (speciesCount <= 0 && totalCaught <= 0) return;
+      const key = String(id || name || '').toLowerCase();
+      if (!key) return;
+      const prev = playerMap.get(key);
+      if (!prev || speciesCount > prev.speciesCount || totalCaught > prev.totalCaught) {
+        playerMap.set(key, {
+          name: name || id,
+          speciesCount,
+          totalCaught,
+          legendaryCaught
+        });
+      }
+    };
+
+    // 1. ดึงจากข้อมูลเซิร์ฟเวอร์ (ถ้ามี)
+    if (typeof state !== 'undefined' && Array.isArray(state.hallOfFameFishingTop3)) {
+      state.hallOfFameFishingTop3.forEach(p => addEntry(p.username || p.name, p.displayName || p.name || p.username, p));
+    }
+
+    // 2. ดึงจากรายชื่อเพื่อน/อันดับที่โหลดไว้ในเกม
+    if (typeof state !== 'undefined') {
+      const pools = [state.friends, state.top100, state.top100List, state.leaderboard];
+      pools.forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(u => {
+          const fData = u.fishing || (u.saveData && u.saveData.fishing) || (u.farmData && u.farmData.fishing);
+          addEntry(u.username || u.id || u.name, u.displayName || u.name || u.username, fData);
+        });
+      });
+      // 3. รวมสถิติของผู้เล่นปัจจุบัน
+      addEntry(state.username || 'me', state.displayName || state.username || 'คุณ', myFish);
+    }
+
+    const ranked = Array.from(playerMap.values())
+      .sort((a, b) => (b.speciesCount - a.speciesCount) || (b.legendaryCaught - a.legendaryCaught) || (b.totalCaught - a.totalCaught))
+      .slice(0, 3);
+
+    if (ranked.length === 0) {
+      container.innerHTML = '<div style="opacity:0.75;font-size:12px;">ยังไม่มีสถิติตกปลา — แวะไปเหวี่ยงเบ็ดที่บ่อน้ำเลย!</div>';
+      return;
+    }
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    container.innerHTML = ranked.map((p, idx) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);">
+        <div style="min-width:0;padding-right:6px;">
+          <div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${medals[idx] || '🏅'} ${esc(p.name)}
+          </div>
+          <div style="font-size:10px;color:#bae6fd;opacity:0.9;">
+            ตกได้ ${p.totalCaught.toLocaleString()} ตัว${p.legendaryCaught > 0 ? ` • ตำนาน ${p.legendaryCaught}` : ''}
+          </div>
+        </div>
+        <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;white-space:nowrap;">
+          🐟 ${p.speciesCount}/${totalSpeciesMax}
+        </div>
+      </div>
+    `).join('');
+  };
+
+  window.switchHofCategory = function (cat) {
+    currentHofCategory = (cat === 'popular' || cat === 'fishing') ? cat : 'donate';
+    const btnDonate = document.getElementById('hof-tab-donate');
+    const btnPopular = document.getElementById('hof-tab-popular');
+    const btnFishing = document.getElementById('hof-tab-fishing');
+    const donateFooter = document.getElementById('hof-donate-footer');
+    const popularFooter = document.getElementById('hof-popular-footer');
+    const fishingFooter = document.getElementById('hof-fishing-footer');
+
+    const setTabStyle = (btn, active, bg, border, color) => {
+      if (!btn) return;
+      btn.style.background = active ? bg : 'rgba(255,255,255,0.06)';
+      btn.style.borderColor = active ? border : 'rgba(255,255,255,0.15)';
+      btn.style.color = active ? color : '#dfe6e9';
+    };
+
+    setTabStyle(btnDonate, currentHofCategory === 'donate', 'rgba(255,212,59,0.22)', 'rgba(255,212,59,0.55)', '#ffd43b');
+    setTabStyle(btnPopular, currentHofCategory === 'popular', 'rgba(255,107,129,0.25)', 'rgba(255,107,129,0.6)', '#ff8787');
+    setTabStyle(btnFishing, currentHofCategory === 'fishing', 'rgba(56,189,248,0.25)', 'rgba(56,189,248,0.6)', '#7dd3fc');
+
+    if (donateFooter) donateFooter.style.display = currentHofCategory === 'donate' ? 'block' : 'none';
+    if (popularFooter) popularFooter.style.display = currentHofCategory === 'popular' ? 'block' : 'none';
+    if (fishingFooter) fishingFooter.style.display = currentHofCategory === 'fishing' ? 'block' : 'none';
+
+    if (currentHofCategory === 'donate') {
+      renderHallOfFameTop3(state.hallOfFameTop3 || []);
+    } else if (currentHofCategory === 'popular') {
+      renderHallOfFameTop3(state.hallOfFamePopularTop3 || []);
+    } else {
+      window.renderFishingHallOfFame();
+    }
+  };
+
+  const _origRenderHof = window.renderHallOfFameTop3;
+  window.renderHallOfFameTop3 = function (listInput) {
+    if (currentHofCategory === 'donate') {
+      if (typeof _origRenderHof === 'function') {
+        _origRenderHof(listInput);
+      }
+      return;
+    }
+    if (currentHofCategory === 'fishing') {
+      window.renderFishingHallOfFame();
+      return;
+    }
 
       const _origRenderHof = window.renderHallOfFameTop3;
       window.renderHallOfFameTop3 = function (listInput) {
