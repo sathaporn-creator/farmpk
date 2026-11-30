@@ -5995,7 +5995,13 @@ const TITLE_CATALOG = [
   { id: 'weekly_champ', name: '🏆 แชมป์ประจำสัปดาห์', rarity: 'Legendary', coinBonusPct: 12, xpBonusPct: 8, supportBonusPct: 0, desc: '+12% เหรียญ, +8% XP' },
   { id: 'phangkan_top_student', name: '⭐ ศิษย์เอกพังกาญจน์', rarity: 'Epic', coinBonusPct: 5, xpBonusPct: 10, supportBonusPct: 0, desc: '+10% XP, +5% เหรียญ' },
   { id: 'farm_grandmaster_10', name: '🌟 ปรมาจารย์ฟาร์ม Lv.10', rarity: 'Epic', coinBonusPct: 10, xpBonusPct: 10, supportBonusPct: 0, desc: '+10% เหรียญ, +10% XP' },
-  { id: 'system_admin', name: '⚙️ ผู้ดูแลระบบ', rarity: 'Special', coinBonusPct: 15, xpBonusPct: 15, supportBonusPct: 0, desc: '+15% เหรียญ, +15% XP' }
+  { id: 'system_admin', name: '⚙️ ผู้ดูแลระบบ', rarity: 'Special', coinBonusPct: 15, xpBonusPct: 15, supportBonusPct: 0, desc: '+15% เหรียญ, +15% XP' },
+  { id: 'angler_rookie', name: '🎣 นักตกปลามือสมัครเล่น', rarity: 'Common', coinBonusPct: 3, xpBonusPct: 2, supportBonusPct: 0, desc: '+3% เหรียญ, +2% XP' },
+  { id: 'pet_fish_chef', name: '🐟 เชฟประจำคอกสัตว์', rarity: 'Rare', coinBonusPct: 5, xpBonusPct: 5, supportBonusPct: 5, desc: '+5% เหรียญ, +5% XP, +5% สนับสนุน' },
+  { id: 'well_guardian', name: '🌊 เจ้าแห่งบ่อน้ำศักดิ์สิทธิ์', rarity: 'Epic', coinBonusPct: 10, xpBonusPct: 10, supportBonusPct: 0, desc: '+10% เหรียญ, +10% XP' },
+  { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', rarity: 'Legendary', coinBonusPct: 15, xpBonusPct: 15, supportBonusPct: 0, desc: '+15% เหรียญ, +15% XP' }
+];
+
 ];
 
 function findTitleByNameOrId(val) {
@@ -6985,6 +6991,1359 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
 
       setTimeout(init3DFarmSignboard, 600);
     })();
+    // ============================================================================
+// 🎣 WATER WELL FISHING SYSTEM (มินิเกมตกปลา + ร้านอุปกรณ์ + ป้อนสัตว์เลี้ยง + สมุดภาพ)
+// ============================================================================
+(function initWellFishingSystem() {
+  const ROD_CATALOG = [
+    { id: 'rod_bamboo', tier: 1, name: 'รอกไม้ไผ่', icon: '🎋', price: 0, catchWidth: 28, catchSpeed: 1.0, rareBonus: 0, maxFishTier: 2, desc: 'รอกเริ่มต้น ตกปลาทั่วไปและหายากได้' },
+    { id: 'rod_steel', tier: 2, name: 'รอกเหล็กกล้า', icon: '⚙️', price: 1800, catchWidth: 34, catchSpeed: 1.2, rareBonus: 12, maxFishTier: 3, desc: 'แถบดึงกว้างขึ้น +12% โอกาสปลาหายาก ปลดล็อกปลา Epic' },
+    { id: 'rod_carbon', tier: 3, name: 'รอกคาร์บอนโปร', icon: '💠', price: 9500, catchWidth: 40, catchSpeed: 1.45, rareBonus: 25, maxFishTier: 4, desc: 'ดึงไว +25% โอกาสปลาหายาก ปลดล็อกปลาในตำนาน!' },
+    { id: 'rod_golden', tier: 4, name: 'รอกจักรกลทองคำ', icon: '👑', price: 38000, catchWidth: 48, catchSpeed: 1.8, rareBonus: 42, maxFishTier: 4, desc: 'สุดยอดรอกแห่งเกาะ แถบกว้างมากและเพิ่มโอกาสปลาตำนานสูงสุด' }
+  ];
+
+  const LINE_CATALOG = [
+    { id: 'line_nylon', tier: 1, name: 'เอ็นไนลอนพื้นฐาน', icon: '🧵', price: 0, fishAgilityMult: 1.0, drainMult: 1.0, desc: 'สายเอ็นมาตรฐาน สำหรับปลาขนาดเล็กถึงกลาง' },
+    { id: 'line_braid', tier: 2, name: 'เอ็นถักเหนียวพิเศษ', icon: '🪢', price: 1500, fishAgilityMult: 0.85, drainMult: 0.8, desc: 'ลดความเร็วปลาสะบัด 15% และลดเกจตกช้าลง' },
+    { id: 'line_fluoro', tier: 3, name: 'เอ็นฟลูออโรคาร์บอน', icon: '✨', price: 7500, fishAgilityMult: 0.7, drainMult: 0.6, desc: 'ล่องหนในน้ำ ลดแรงดิ้นปลา 30% คุมง่ายขึ้นมาก' },
+    { id: 'line_celestial', tier: 4, name: 'เอ็นไหมสวรรค์', icon: '🌟', price: 32000, fishAgilityMult: 0.52, drainMult: 0.35, desc: 'เหนียวระดับตำนาน ปลาดิ้นช้าลงเกือบครึ่ง ไม่หลุดง่าย' }
+  ];
+
+  const BAIT_CATALOG = [
+    { id: 'bait_worm', tier: 1, name: 'ไส้เดือนดิน', icon: '🪱', packQty: 5, price: 120, waitMs: 3200, minTier: 1, rareShift: 5, desc: 'รอกินเบ็ดไวขึ้น (3.2 วิ) เพิ่มโอกาสปลาหายากเล็กน้อย' },
+    { id: 'bait_shrimp', tier: 2, name: 'กุ้งฝอยสด', icon: '🦐', packQty: 5, price: 550, waitMs: 2600, minTier: 1, rareShift: 22, desc: 'กลิ่นหอมดึงดูดปลา Rare ได้ดีเยี่ยม' },
+    { id: 'bait_glow', tier: 3, name: 'เหยื่อเรืองแสง', icon: '🔮', packQty: 5, price: 2200, waitMs: 2100, minTier: 2, rareShift: 45, desc: 'การันตีปลา Rare ขึ้นไป และเพิ่มโอกาสปลา Epic สูง' },
+    { id: 'bait_divine', tier: 4, name: 'เหยื่อวิเศษแห่งบ่อน้ำ', icon: '💎', packQty: 5, price: 7500, waitMs: 1600, minTier: 2, rareShift: 75, desc: 'เหยื่อชั้นสูง ดึงดูดปลา Epic และ Legendary อย่างมาก' }
+  ];
+
+  const FISH_CATALOG = [
+    { id: 'fish_minnow', name: 'ปลาซิวเงิน', icon: '🐟', tier: 1, rarity: 'Common', basePrice: 45, baseExp: 30, minKg: 0.2, maxKg: 0.8, agility: 0.8, favPet: 'cat' },
+    { id: 'fish_tilapia', name: 'ปลานิลทอง', icon: '🐠', tier: 1, rarity: 'Common', basePrice: 75, baseExp: 45, minKg: 0.8, maxKg: 2.5, agility: 0.95, favPet: 'dog' },
+    { id: 'fish_catfish', name: 'ปลาดุกยักษ์', icon: '🐡', tier: 1, rarity: 'Common', basePrice: 110, baseExp: 65, minKg: 1.5, maxKg: 5.0, agility: 1.1, favPet: 'fox' },
+    { id: 'fish_koi', name: 'ปลาคาร์ปจักรพรรดิ', icon: '🎏', tier: 2, rarity: 'Rare', basePrice: 280, baseExp: 130, minKg: 2.0, maxKg: 7.5, agility: 1.35, favPet: 'kitsune' },
+    { id: 'fish_salmon', name: 'ปลาแซลมอนสีชาด', icon: '🍣', tier: 2, rarity: 'Rare', basePrice: 420, baseExp: 185, minKg: 3.0, maxKg: 11.0, agility: 1.5, favPet: 'cat' },
+    { id: 'fish_eel', name: 'ปลาไหลสายฟ้า', icon: '⚡', tier: 2, rarity: 'Rare', basePrice: 560, baseExp: 240, minKg: 2.5, maxKg: 9.0, agility: 1.65, favPet: 'owl' },
+    { id: 'fish_octopus', name: 'หมึกยักษ์น้ำลึก', icon: '🐙', tier: 3, rarity: 'Epic', basePrice: 1350, baseExp: 520, minKg: 8.0, maxKg: 25.0, agility: 1.9, favPet: 'kitsune' },
+    { id: 'fish_stingray', name: 'ปลากระเบนแสงจันทร์', icon: '🛸', tier: 3, rarity: 'Epic', basePrice: 1950, baseExp: 740, minKg: 12.0, maxKg: 40.0, agility: 2.1, favPet: 'unicorn' },
+    { id: 'fish_dragon', name: 'ปลามังกรทองคำ', icon: '🐉', tier: 4, rarity: 'Legendary', basePrice: 5500, baseExp: 1800, minKg: 25.0, maxKg: 88.0, agility: 2.45, favPet: 'dragon' },
+    { id: 'fish_whale', name: 'วาฬจิ๋วแห่งเมฆา', icon: '🐳', tier: 4, rarity: 'Legendary', basePrice: 8800, baseExp: 2800, minKg: 50.0, maxKg: 150.0, agility: 2.75, favPet: 'dragon' }
+  ];
+
+  const TRAP_UPGRADES = [
+    { level: 1, price: 2500, intervalSec: 180, capacity: 4, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 3 นาที (เก็บได้สูงสุด 4 ตัว)' },
+    { level: 2, price: 11000, intervalSec: 120, capacity: 8, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 2 นาที (เก็บได้สูงสุด 8 ตัว, มีโอกาสได้ปลา Rare)' },
+    { level: 3, price: 32000, intervalSec: 75, capacity: 15, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 75 วินาที (เก็บได้สูงสุด 15 ตัว, โอกาส Rare สูง)' }
+  ];
+
+  const ENCYCLOPEDIA_MILESTONES = [
+    { count: 3, rewardCoins: 1000, label: 'สะสมครบ 3 สายพันธุ์' },
+    { count: 6, rewardCoins: 5000, label: 'สะสมครบ 6 สายพันธุ์' },
+    { count: 10, rewardCoins: 25000, label: 'สะสมครบทั้ง 10 สายพันธุ์!' }
+  ];
+
+  const FISHING_TITLES_META = [
+    { id: 'angler_rookie', name: '🎣 นักตกปลามือสมัครเล่น', reqLabel: 'ตกปลาครบ 10 ตัว', check: f => (f.totalCaught || 0) >= 10, progress: f => `${Math.min(10, f.totalCaught || 0)}/10` },
+    { id: 'pet_fish_chef', name: '🐟 เชฟประจำคอกสัตว์', reqLabel: 'ป้อนปลาให้สัตว์เลี้ยงครบ 20 ตัว', check: f => (f.totalFed || 0) >= 20, progress: f => `${Math.min(20, f.totalFed || 0)}/20` },
+    { id: 'well_guardian', name: '🌊 เจ้าแห่งบ่อน้ำศักดิ์สิทธิ์', reqLabel: 'ตกปลาระดับ Legendary ได้ 1 ตัว', check: f => (f.legendaryCaught || 0) >= 1, progress: f => `${Math.min(1, f.legendaryCaught || 0)}/1` },
+    { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: 'สะสมสมุดภาพปลาครบ 10/10 ชนิด', check: f => Object.keys(f.encyclopedia || {}).length >= 10, progress: f => `${Object.keys(f.encyclopedia || {}).length}/10` }
+  ];
+
+  const RARITY_COLORS = {
+    Common: { bg: '#f1f5f9', border: '#cbd5e1', text: '#334155', badge: '#64748b' },
+    Rare: { bg: '#eff6ff', border: '#93c5fd', text: '#1d4ed8', badge: '#2563eb' },
+    Epic: { bg: '#faf5ff', border: '#d8b4fe', text: '#7e22ce', badge: '#9333ea' },
+    Legendary: { bg: '#fffbeb', border: '#fcd34d', text: '#b45309', badge: '#d97706' }
+  };
+
+  let activeTab = 'pond';
+  let selectedPetForFeed = '';
+  let gamePhase = 'idle'; // 'idle' | 'waiting' | 'bite' | 'reeling'
+  let waitTimer = null;
+  let biteTimeout = null;
+  let reelRaf = null;
+  let lastFrameTime = 0;
+
+  // Minigame State
+  let hookedFish = null;
+  let hookedIsKing = false;
+  let hookedWeight = 0;
+  let barPos = 20;      // 0..100 (left edge of catch zone)
+  let barVel = 0;
+  let fishPos = 50;     // 0..100
+  let fishTarget = 60;
+  let fishMoveTimer = 0;
+  let catchProgress = 30; // 0..100
+  let isHoldingReel = false;
+
+  // 3D Well Visuals & Clickables
+  const wellClickableMeshes = [];
+  let wellLabelSprite = null;
+  let wellGlowRing = null;
+  let lastLuckyState = false;
+
+  function getFishingState() {
+    if (!state || typeof state !== 'object') return null;
+    if (!state.activeEffects || typeof state.activeEffects !== 'object') state.activeEffects = {};
+    if (!state.activeEffects.fishing || typeof state.activeEffects.fishing !== 'object') {
+      state.activeEffects.fishing = {};
+    }
+    const f = state.activeEffects.fishing;
+    if (!Array.isArray(f.ownedRods)) f.ownedRods = ['rod_bamboo'];
+    if (!f.ownedRods.includes('rod_bamboo')) f.ownedRods.push('rod_bamboo');
+    if (!f.equippedRod) f.equippedRod = 'rod_bamboo';
+
+    if (!Array.isArray(f.ownedLines)) f.ownedLines = ['line_nylon'];
+    if (!f.ownedLines.includes('line_nylon')) f.ownedLines.push('line_nylon');
+    if (!f.equippedLine) f.equippedLine = 'line_nylon';
+
+    if (!f.baits || typeof f.baits !== 'object') f.baits = { bait_worm: 5 };
+    if (f.equippedBait === undefined) f.equippedBait = 'bait_worm';
+
+    if (!Array.isArray(f.bag)) f.bag = [];
+    if (!f.encyclopedia || typeof f.encyclopedia !== 'object') f.encyclopedia = {};
+    if (!f.claimedMilestones || typeof f.claimedMilestones !== 'object') f.claimedMilestones = {};
+    if (!f.petExp || typeof f.petExp !== 'object') f.petExp = {};
+
+    f.trapLevel = Number(f.trapLevel) || 0;
+    f.trapLastCollect = Number(f.trapLastCollect) || Date.now();
+    f.luckyUntil = Number(f.luckyUntil) || 0;
+    f.totalCaught = Number(f.totalCaught) || 0;
+    f.totalFed = Number(f.totalFed) || 0;
+    f.legendaryCaught = Number(f.legendaryCaught) || 0;
+    return f;
+  }
+
+  function isLuckyTideActive() {
+    const f = getFishingState();
+    return f && f.luckyUntil > Date.now();
+  }
+
+  window.triggerLuckyTide = function (durationMs = 180000) {
+    if (!state || !state.loggedIn || state.visitingFriend) return;
+    const f = getFishingState();
+    const now = Date.now();
+    f.luckyUntil = Math.max(f.luckyUntil || 0, now) + durationMs;
+    updateWell3DVisuals(true);
+    if (typeof showFloatingText === 'function') {
+      showFloatingText('✨ คอมโบ Quiz! บ่อน้ำเรืองแสง 3 นาที (โอกาสปลาหายาก x2)!', '#38bdf8');
+    }
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    if (isModalOpen()) renderFishingModal();
+  };
+
+  function getEquippedRod(f) {
+    return ROD_CATALOG.find(r => r.id === f.equippedRod) || ROD_CATALOG[0];
+  }
+  function getEquippedLine(f) {
+    return LINE_CATALOG.find(l => l.id === f.equippedLine) || LINE_CATALOG[0];
+  }
+  function getEquippedBait(f) {
+    if (!f.equippedBait) return null;
+    const qty = Number(f.baits[f.equippedBait]) || 0;
+    if (qty <= 0) return null;
+    return BAIT_CATALOG.find(b => b.id === f.equippedBait) || null;
+  }
+
+  function getPetReqExp(level) {
+    return Math.floor(85 * Math.pow(1.18, Math.max(0, level - 1)));
+  }
+
+  function syncFishingStatsAndTitles() {
+    const f = getFishingState();
+    if (!f) return;
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    state.stats.fishCaught = f.totalCaught;
+    state.stats.fishFed = f.totalFed;
+    state.stats.legendaryFishCaught = f.legendaryCaught;
+    state.stats.fishSpeciesCount = Object.keys(f.encyclopedia).length;
+    if (f.bestFish) state.stats.bestFish = f.bestFish;
+
+    if (!Array.isArray(state.stats.unlockedTitles)) state.stats.unlockedTitles = [];
+    FISHING_TITLES_META.forEach(t => {
+      if (t.check(f) && !state.stats.unlockedTitles.includes(t.name)) {
+        state.stats.unlockedTitles.push(t.name);
+        if (typeof showFloatingText === 'function') {
+          showFloatingText(`🏅 ปลดล็อกฉายาใหม่: ${t.name}!`, '#fbbf24');
+        }
+      }
+    });
+  }
+
+  // ==========================================================================
+  // 3D WELL INTEGRATION (ป้ายเหนือบ่อน้ำ + วงแหวนเรืองแสง + คลิกเปิดหน้าต่างตกปลา)
+  // ==========================================================================
+  function drawWellSignTexture(isLucky) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 320, 96);
+
+    ctx.fillStyle = isLucky ? 'rgba(14, 116, 144, 0.94)' : 'rgba(15, 23, 42, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(16, 14, 288, 64, 32);
+    ctx.fill();
+
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = isLucky ? '#38bdf8' : '#60a5fa';
+    ctx.stroke();
+
+    ctx.fillStyle = isLucky ? '#fef08a' : '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isLucky ? '✨ บ่อน้ำเรืองแสง!' : '🎣 บ่อตกปลา', 160, 47);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function updateWell3DVisuals(force = false) {
+    const lucky = isLuckyTideActive();
+    if (!force && lucky === lastLuckyState) return;
+    lastLuckyState = lucky;
+    if (wellLabelSprite && wellLabelSprite.material) {
+      if (wellLabelSprite.material.map) wellLabelSprite.material.map.dispose();
+      wellLabelSprite.material.map = drawWellSignTexture(lucky);
+      wellLabelSprite.material.needsUpdate = true;
+    }
+    if (wellGlowRing) {
+      wellGlowRing.visible = lucky;
+    }
+  }
+
+  function init3DWellFishing() {
+    if (typeof scene === 'undefined' || typeof THREE === 'undefined') return;
+    let targetWell = (typeof wellGroup !== 'undefined') ? wellGroup : null;
+    if (!targetWell && scene.children) {
+      targetWell = scene.children.find(obj =>
+        obj.position && Math.abs(obj.position.x - (-4.8)) < 0.3 && Math.abs(obj.position.z - (-3.6)) < 0.3
+      );
+    }
+    if (!targetWell) return;
+
+    // Hitbox ทรงกระบอกครอบตัวบ่อน้ำให้กดง่ายทั้งในคอมและมือถือ
+    const hitGeo = new THREE.CylinderGeometry(1.35, 1.45, 2.8, 12);
+    const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.set(0, 1.35, 0);
+    targetWell.add(hitMesh);
+    wellClickableMeshes.push(hitMesh);
+
+    // วงแหวนแสงสีฟ้าทองรอบบ่อน้ำเมื่อติดสถานะ บ่อน้ำเรืองแสง
+    const ringGeo = new THREE.RingGeometry(1.05, 1.38, 28);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.78
+    });
+    wellGlowRing = new THREE.Mesh(ringGeo, ringMat);
+    wellGlowRing.rotation.x = -Math.PI / 2;
+    wellGlowRing.position.set(0, 0.08, 0);
+    wellGlowRing.visible = isLuckyTideActive();
+    targetWell.add(wellGlowRing);
+
+    // ป้ายลอยเหนือหลังคาบ่อน้ำ
+    const spriteMat = new THREE.SpriteMaterial({
+      map: drawWellSignTexture(isLuckyTideActive()),
+      transparent: true,
+      depthTest: false
+    });
+    wellLabelSprite = new THREE.Sprite(spriteMat);
+    wellLabelSprite.position.set(0, 3.45, 0);
+    wellLabelSprite.scale.set(2.35, 0.72, 1);
+    targetWell.add(wellLabelSprite);
+
+    // Raycaster ดักคลิกบ่อน้ำ 3D
+    if (typeof renderer !== 'undefined' && renderer.domElement && typeof camera !== 'undefined') {
+      const wellRay = new THREE.Raycaster();
+      const wellPtr = new THREE.Vector2();
+      let wellDown = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        wellDown = { x: e.clientX, y: e.clientY };
+      }, { capture: true });
+
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (!state || !state.loggedIn || wellClickableMeshes.length === 0) return;
+        if (Math.hypot(e.clientX - wellDown.x, e.clientY - wellDown.y) > 15) return;
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        wellPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        wellPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        wellRay.setFromCamera(wellPtr, camera);
+
+        const hits = wellRay.intersectObjects(wellClickableMeshes, false);
+        if (hits.length > 0) {
+          e.stopImmediatePropagation();
+          if (typeof SFX !== 'undefined' && SFX.init) SFX.init();
+          if (state.visitingFriend) {
+            openFriendPondModal();
+          } else {
+            openFishingModal();
+          }
+        }
+      }, { capture: true });
+    }
+
+    // ตรวจจับการตอบคำถาม Quiz สำเร็จเพื่อเปิด "บ่อน้ำเรืองแสง"
+    let prevXp = Number(state && state.xp) || 0;
+    setInterval(() => {
+      updateWell3DVisuals(false);
+      if (!state || !state.loggedIn || state.visitingFriend) return;
+      const curXp = Number(state.xp) || 0;
+      const quizBackdrop = document.getElementById('quiz-modal-backdrop');
+      const isQuizVisible = quizBackdrop && (quizBackdrop.classList.contains('open') || quizBackdrop.style.display === 'flex' || quizBackdrop.style.display === 'block');
+      if (curXp > prevXp && isQuizVisible) {
+        window.triggerLuckyTide(180000);
+      }
+      prevXp = curXp;
+    }, 1000);
+  }
+
+  // ==========================================================================
+  // FISHING LOGIC (สุ่มปลา, มินิเกมแรงดึง, ขายปลา, ป้อนสัตว์เลี้ยง, ลอบดักปลา)
+  // ==========================================================================
+  function rollFishCatch() {
+    const f = getFishingState();
+    const rod = getEquippedRod(f);
+    const bait = getEquippedBait(f);
+    const lucky = isLuckyTideActive();
+
+    // หักเหยื่อ 1 ชิ้นถ้ามีติดตั้งไว้
+    if (bait && f.baits[bait.id] > 0) {
+      f.baits[bait.id] -= 1;
+      if (f.baits[bait.id] <= 0) {
+        // สลับไปเหยื่ออื่นที่เหลืออัตโนมัติถ้ามี
+        const nextBait = BAIT_CATALOG.find(b => (f.baits[b.id] || 0) > 0);
+        f.equippedBait = nextBait ? nextBait.id : '';
+      }
+    }
+
+    const maxTier = rod.maxFishTier;
+    const minTier = bait ? Math.min(maxTier, bait.minTier) : 1;
+    const bonusScore = rod.rareBonus + (bait ? bait.rareShift : 0) + (lucky ? 35 : 0);
+
+    // น้ำหนักสุ่มตามระดับ Tier
+    let w1 = Math.max(10, 100 - bonusScore * 0.85);
+    let w2 = 35 + bonusScore * 0.65;
+    let w3 = maxTier >= 3 ? (8 + bonusScore * 0.42) : 0;
+    let w4 = maxTier >= 4 ? (2 + bonusScore * 0.22) : 0;
+
+    if (minTier > 1) w1 = 0;
+    if (minTier > 2) w2 = 0;
+
+    const totalW = w1 + w2 + w3 + w4;
+    let r = Math.random() * totalW;
+    let chosenTier = 1;
+    if (r < w1) chosenTier = 1;
+    else if ((r -= w1) < w2) chosenTier = 2;
+    else if ((r -= w2) < w3 && maxTier >= 3) chosenTier = 3;
+    else chosenTier = maxTier >= 4 ? 4 : Math.min(maxTier, 2);
+
+    const pool = FISH_CATALOG.filter(fish => fish.tier === chosenTier);
+    const fish = pool[Math.floor(Math.random() * pool.length)] || FISH_CATALOG[0];
+
+    // โอกาสไซส์จักรพรรดิ (10% ปกติ, 15% ถ้าใส่ฉายาเจ้าแห่งบ่อน้ำฯ)
+    const activeStatId = (typeof getActiveStatTitleObj === 'function' && getActiveStatTitleObj()?.id) || '';
+    const kingChance = activeStatId === 'well_guardian' ? 0.15 : 0.10;
+    const isKing = Math.random() < kingChance;
+
+    const rawWeight = fish.minKg + Math.random() * (fish.maxKg - fish.minKg);
+    const weight = Number((isKing ? rawWeight * 1.45 : rawWeight).toFixed(2));
+
+    return { fish, isKing, weight };
+  }
+
+  function startCastFishing() {
+    if (gamePhase !== 'idle') return;
+    const f = getFishingState();
+    const bait = getEquippedBait(f);
+    const lucky = isLuckyTideActive();
+
+    const baseWait = bait ? bait.waitMs : 4200;
+    const waitDuration = Math.max(900, Math.round(baseWait * (lucky ? 0.55 : 1.0)));
+
+    gamePhase = 'waiting';
+    if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+    renderFishingModal();
+
+    waitTimer = setTimeout(() => {
+      gamePhase = 'bite';
+      if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+      renderFishingModal();
+
+      // ให้เวลาตอบสนอง 2.8 วิ ก่อนเข้าสู่มินิเกมอัตโนมัติ (กันผู้เล่นกดไม่ทันแล้วเสียอารมณ์)
+      biteTimeout = setTimeout(() => {
+        if (gamePhase === 'bite') beginReelingMinigame();
+      }, 2200);
+    }, waitDuration);
+  }
+
+  function beginReelingMinigame() {
+    if (biteTimeout) { clearTimeout(biteTimeout); biteTimeout = null; }
+    const f = getFishingState();
+    const rod = getEquippedRod(f);
+    const line = getEquippedLine(f);
+
+    const rolled = rollFishCatch();
+    hookedFish = rolled.fish;
+    hookedIsKing = rolled.isKing;
+    hookedWeight = rolled.weight;
+
+    // ปลาระดับสูงจะตัวเล็กกว่าเล็กน้อยในหลอดดึง
+    const tierPenalty = (hookedFish.tier - 1) * 3.5;
+    const effectiveWidth = Math.max(15, rod.catchWidth - tierPenalty);
+
+    barPos = 50 - effectiveWidth / 2;
+    barVel = 0;
+    fishPos = 55;
+    fishTarget = 30 + Math.random() * 45;
+    fishMoveTimer = 0.6;
+    catchProgress = 28;
+    isHoldingReel = false;
+    gamePhase = 'reeling';
+
+    renderFishingModal();
+
+    lastFrameTime = performance.now();
+    const step = (now) => {
+      if (gamePhase !== 'reeling') return;
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      // อัปเดตตำแหน่งแถบจับของผู้เล่น
+      const accel = isHoldingReel ? 165 : -145;
+      barVel += accel * dt;
+      barVel *= 0.88;
+      barPos += barVel * dt;
+      if (barPos < 0) { barPos = 0; barVel = Math.max(0, barVel * -0.3); }
+      if (barPos > 100 - effectiveWidth) { barPos = 100 - effectiveWidth; barVel = Math.min(0, barVel * -0.3); }
+
+      // อัปเดตการว่ายหนีของปลา
+      fishMoveTimer -= dt;
+      if (fishMoveTimer <= 0) {
+        fishTarget = 6 + Math.random() * 88;
+        const speedFactor = hookedFish.agility * line.fishAgilityMult;
+        fishMoveTimer = Math.max(0.28, (0.95 / speedFactor) + Math.random() * 0.45);
+      }
+      const fishSpeed = 38 * hookedFish.agility * line.fishAgilityMult;
+      const diff = fishTarget - fishPos;
+      fishPos += Math.sign(diff) * Math.min(Math.abs(diff), fishSpeed * dt);
+
+      // ตรวจว่าปลาอยู่ในแถบสีเขียวหรือไม่
+      const inZone = fishPos >= barPos - 2 && fishPos <= barPos + effectiveWidth + 2;
+      if (inZone) {
+        catchProgress += (24 * rod.catchSpeed) * dt;
+      } else {
+        catchProgress -= (16 * line.drainMult) * dt;
+      }
+
+      // อัปเดต DOM หลอดมินิเกม
+      const barEl = document.getElementById('fish-mg-bar');
+      const fishEl = document.getElementById('fish-mg-icon');
+      const progEl = document.getElementById('fish-mg-progress');
+      if (barEl) {
+        barEl.style.left = `${barPos}%`;
+        barEl.style.width = `${effectiveWidth}%`;
+        barEl.style.background = inZone ? 'linear-gradient(90deg,#10b981,#34d399)' : 'linear-gradient(90deg,#f59e0b,#fbbf24)';
+      }
+      if (fishEl) fishEl.style.left = `${fishPos}%`;
+      if (progEl) progEl.style.width = `${Math.max(0, Math.min(100, catchProgress))}%`;
+
+      if (catchProgress >= 100) {
+        completeCatchSuccess();
+        return;
+      }
+      if (catchProgress <= 0) {
+        completeCatchFailed();
+        return;
+      }
+      reelRaf = requestAnimationFrame(step);
+    };
+    reelRaf = requestAnimationFrame(step);
+  }
+
+  function completeCatchSuccess() {
+    gamePhase = 'idle';
+    isHoldingReel = false;
+    const f = getFishingState();
+    const fish = hookedFish;
+    const isKing = hookedIsKing;
+    const weight = hookedWeight;
+
+    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    f.bag.unshift({
+      uid,
+      fishId: fish.id,
+      isKing,
+      weight,
+      caughtAt: Date.now()
+    });
+
+    f.totalCaught += 1;
+    if (fish.tier === 4) f.legendaryCaught += 1;
+
+    // บันทึกลงสมุดภาพปลา
+    const prevRec = f.encyclopedia[fish.id];
+    if (!prevRec) {
+      f.encyclopedia[fish.id] = { count: 1, maxWeight: weight, hasKing: isKing };
+    } else {
+      prevRec.count += 1;
+      if (weight > prevRec.maxWeight) prevRec.maxWeight = weight;
+      if (isKing) prevRec.hasKing = true;
+    }
+
+    // อัปเดตปลาสถิติสูงสุดของเจ้าของฟาร์ม (โชว์เพื่อนตอนมาเยี่ยม)
+    const sellVal = calcFishSellPrice(fish, isKing);
+    if (!f.bestFish || sellVal > (f.bestFish.sellVal || 0)) {
+      f.bestFish = { fishId: fish.id, name: fish.name, icon: fish.icon, weight, isKing, sellVal };
+    }
+
+    syncFishingStatsAndTitles();
+    if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+    if (typeof showFloatingText === 'function') {
+      showFloatingText(`🎣 ตกได้ ${isKing ? '👑 ' : ''}${fish.icon} ${fish.name} (${weight} กก.)!`, isKing ? '#fbbf24' : '#34d399');
+    }
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  function completeCatchFailed() {
+    gamePhase = 'idle';
+    isHoldingReel = false;
+    if (typeof SFX !== 'undefined' && SFX.playError) SFX.playError();
+    if (typeof showFloatingText === 'function') {
+      showFloatingText('💦 ปลาสะบัดหลุดไปแล้ว! ลองอัปเกรดรอกหรือสายเอ็นดูนะ', '#f87171');
+    }
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  function calcFishSellPrice(fish, isKing) {
+    let price = fish.basePrice * (isKing ? 2 : 1);
+    const activeStatId = (typeof getActiveStatTitleObj === 'function' && getActiveStatTitleObj()?.id) || '';
+    if (activeStatId === 'angler_rookie') price = Math.round(price * 1.05);
+    if (typeof applyTitleCoinBonus === 'function') price = applyTitleCoinBonus(price);
+    return Math.max(1, Math.round(price));
+  }
+
+  function calcFishFeedExp(fish, isKing, petId) {
+    let exp = fish.baseExp * (isKing ? 2 : 1);
+    if (petId && fish.favPet === petId) exp = Math.round(exp * 1.5);
+    const activeStatId = (typeof getActiveStatTitleObj === 'function' && getActiveStatTitleObj()?.id) || '';
+    if (activeStatId === 'pet_fish_chef') exp = Math.round(exp * 1.15);
+    return Math.max(5, Math.round(exp));
+  }
+
+  function sellSingleFish(uid) {
+    const f = getFishingState();
+    const idx = f.bag.findIndex(item => item.uid === uid);
+    if (idx === -1) return;
+    const item = f.bag[idx];
+    const fish = FISH_CATALOG.find(x => x.id === item.fishId) || FISH_CATALOG[0];
+    const gain = calcFishSellPrice(fish, item.isKing);
+
+    f.bag.splice(idx, 1);
+    state.coins = (Number(state.coins) || 0) + gain;
+    if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+    if (typeof showFloatingText === 'function') {
+      showFloatingText(`💰 ขาย ${fish.name} ได้ +${gain.toLocaleString()} 🪙`, '#fbbf24');
+    }
+    if (typeof updateHUD === 'function') updateHUD();
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  function sellAllFish() {
+    const f = getFishingState();
+    if (f.bag.length === 0) return;
+    let totalGain = 0;
+    const count = f.bag.length;
+    f.bag.forEach(item => {
+      const fish = FISH_CATALOG.find(x => x.id === item.fishId) || FISH_CATALOG[0];
+      totalGain += calcFishSellPrice(fish, item.isKing);
+    });
+    f.bag = [];
+    state.coins = (Number(state.coins) || 0) + totalGain;
+    if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+    if (typeof showFloatingText === 'function') {
+      showFloatingText(`💰 ขายปลาทั้งหมด ${count} ตัว ได้รับ +${totalGain.toLocaleString()} 🪙`, '#fbbf24');
+    }
+    if (typeof updateHUD === 'function') updateHUD();
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  function feedFishToPet(uid, petId) {
+    const f = getFishingState();
+    if (!petId || typeof getPetStats !== 'function') return;
+    const st = getPetStats(petId);
+    if (st.level >= st.maxLevel) {
+      if (typeof SFX !== 'undefined' && SFX.playError) SFX.playError();
+      if (typeof showFloatingText === 'function') {
+        showFloatingText('⭐ สัตว์เลี้ยงเลเวลเต็มเพดานดาวแล้ว กดอัปดาวในร้านค้าก่อนนะ!', '#f59e0b');
+      }
+      return;
+    }
+
+    const idx = f.bag.findIndex(item => item.uid === uid);
+    if (idx === -1) return;
+    const item = f.bag[idx];
+    const fish = FISH_CATALOG.find(x => x.id === item.fishId) || FISH_CATALOG[0];
+    const expGain = calcFishFeedExp(fish, item.isKing, petId);
+
+    f.bag.splice(idx, 1);
+    f.totalFed += 1;
+    if (!state.petLevels || typeof state.petLevels !== 'object') state.petLevels = {};
+
+    let curLv = st.level;
+    let curExp = (Number(f.petExp[petId]) || 0) + expGain;
+    let leveledUp = 0;
+
+    while (curLv < st.maxLevel) {
+      const req = getPetReqExp(curLv);
+      if (curExp >= req) {
+        curExp -= req;
+        curLv += 1;
+        leveledUp += 1;
+      } else {
+        break;
+      }
+    }
+    if (curLv >= st.maxLevel) curExp = 0;
+
+    f.petExp[petId] = curExp;
+    state.petLevels[petId] = curLv;
+
+    const petDef = (typeof PET_DEFS !== 'undefined' && PET_DEFS[petId]) || { icon: '🐾', name: petId };
+    syncFishingStatsAndTitles();
+
+    if (leveledUp > 0) {
+      if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+      if (typeof showFloatingText === 'function') {
+        showFloatingText(`🎉 ป้อน ${fish.name} (+${expGain} EXP) ➔ ${petDef.icon} ${petDef.name} อัพเป็น Lv.${curLv}!`, '#34d399');
+      }
+      if (typeof renderShopDock === 'function') renderShopDock();
+      if (typeof syncPlotsVisual === 'function') syncPlotsVisual();
+    } else {
+      if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+      if (typeof showFloatingText === 'function') {
+        showFloatingText(`🍖 ป้อน ${fish.name} ให้ ${petDef.icon} ${petDef.name} (+${expGain} Pet EXP)`, '#60a5fa');
+      }
+    }
+
+    if (typeof updateHUD === 'function') updateHUD();
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  function getPendingTrapFishCount(f) {
+    if (!f || f.trapLevel <= 0) return 0;
+    const cfg = TRAP_UPGRADES[f.trapLevel - 1];
+    if (!cfg) return 0;
+    const elapsedSec = Math.max(0, (Date.now() - f.trapLastCollect) / 1000);
+    return Math.min(cfg.capacity, Math.floor(elapsedSec / cfg.intervalSec));
+  }
+
+  function collectFishTrap() {
+    const f = getFishingState();
+    const count = getPendingTrapFishCount(f);
+    if (count <= 0) return;
+
+    const rareChance = f.trapLevel === 1 ? 0.12 : (f.trapLevel === 2 ? 0.28 : 0.45);
+    for (let i = 0; i < count; i++) {
+      const tier = Math.random() < rareChance ? 2 : 1;
+      const pool = FISH_CATALOG.filter(x => x.tier === tier);
+      const fish = pool[Math.floor(Math.random() * pool.length)] || FISH_CATALOG[0];
+      const weight = Number((fish.minKg + Math.random() * (fish.maxKg - fish.minKg)).toFixed(2));
+      f.bag.unshift({ uid: `trap_${Date.now()}_${i}`, fishId: fish.id, isKing: false, weight, caughtAt: Date.now() });
+      f.totalCaught += 1;
+      if (!f.encyclopedia[fish.id]) f.encyclopedia[fish.id] = { count: 1, maxWeight: weight, hasKing: false };
+      else {
+        f.encyclopedia[fish.id].count += 1;
+        if (weight > f.encyclopedia[fish.id].maxWeight) f.encyclopedia[fish.id].maxWeight = weight;
+      }
+    }
+    f.trapLastCollect = Date.now();
+    syncFishingStatsAndTitles();
+    if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+    if (typeof showFloatingText === 'function') {
+      showFloatingText(`🧺 เก็บปลาจากลอบดักปลาได้ ${count} ตัว!`, '#34d399');
+    }
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+    renderFishingModal();
+  }
+
+  // ==========================================================================
+  // MODAL UI (หน้าต่างระบบตกปลา + หน้าต่างเยี่ยมชมบ่อน้ำเพื่อน)
+  // ==========================================================================
+  function ensureFishingModalDOM() {
+    if (document.getElementById('fishing-modal-backdrop')) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #fishing-modal-backdrop {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(4px); z-index: 9995; display: none;
+        align-items: center; justify-content: center; padding: 12px;
+      }
+      #fishing-modal-backdrop.open { display: flex; }
+      .fish-modal-card {
+        background: #ffffff; color: #0f172a; width: 100%; max-width: 560px;
+        max-height: 88vh; border-radius: 20px; overflow: hidden;
+        display: flex; flex-direction: column; box-shadow: 0 24px 48px rgba(0,0,0,0.35);
+        border: 2px solid #bae6fd;
+      }
+      .fish-modal-header {
+        background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff;
+        padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;
+      }
+      .fish-tabs {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        background: #e0f2fe; padding: 6px; border-bottom: 1px solid #bae6fd;
+      }
+      .fish-tab-btn {
+        border: none; border-radius: 10px; padding: 8px 4px; font-size: 12px;
+        font-weight: 700; cursor: pointer; background: transparent; color: #0369a1;
+        transition: all 0.15s;
+      }
+      .fish-tab-btn.active { background: #0284c7; color: #fff; box-shadow: 0 2px 6px rgba(2,132,199,0.3); }
+      .fish-modal-body { padding: 14px; overflow-y: auto; flex: 1; }
+      .fish-card-box {
+        background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px;
+        padding: 12px; margin-bottom: 10px;
+      }
+      .fish-btn {
+        border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700;
+        cursor: pointer; font-size: 13px; transition: transform 0.1s;
+      }
+      .fish-btn:active { transform: scale(0.97); }
+      .fish-btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+      .fish-btn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+      .fish-btn-amber { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    `;
+    document.head.appendChild(style);
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'fishing-modal-backdrop';
+    backdrop.innerHTML = `<div class="fish-modal-card" id="fishing-modal-card"></div>`;
+    backdrop.addEventListener('click', e => {
+      if (e.target === backdrop) closeFishingModal();
+    });
+    document.body.appendChild(backdrop);
+  }
+
+  function isModalOpen() {
+    const el = document.getElementById('fishing-modal-backdrop');
+    return el && el.classList.contains('open');
+  }
+
+  window.openFishingModal = function (tabName) {
+    if (!state || !state.loggedIn) return;
+    if (state.visitingFriend) return openFriendPondModal();
+    ensureFishingModalDOM();
+    if (tabName) activeTab = tabName;
+    syncFishingStatsAndTitles();
+    document.getElementById('fishing-modal-backdrop').classList.add('open');
+    renderFishingModal();
+  };
+
+  window.closeFishingModal = function () {
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+    if (biteTimeout) { clearTimeout(biteTimeout); biteTimeout = null; }
+    if (reelRaf) { cancelAnimationFrame(reelRaf); reelRaf = null; }
+    gamePhase = 'idle';
+    isHoldingReel = false;
+    const el = document.getElementById('fishing-modal-backdrop');
+    if (el) el.classList.remove('open');
+  };
+
+  function openFriendPondModal() {
+    ensureFishingModalDOM();
+    const vf = state.visitingFriend || {};
+    const friendName = (vf.friend && vf.friend.displayName) || 'ฟาร์มเพื่อน';
+    const ff = (vf.gameData && vf.gameData.activeEffects && vf.gameData.activeEffects.fishing) || {};
+    const best = ff.bestFish;
+    const speciesCount = ff.encyclopedia ? Object.keys(ff.encyclopedia).length : 0;
+
+    const card = document.getElementById('fishing-modal-card');
+    card.innerHTML = `
+      <div class="fish-modal-header">
+        <div style="font-size:16px;font-weight:800;">🎣 บ่อตกปลาของ ${friendName}</div>
+        <button class="fish-btn" style="background:rgba(255,255,255,0.2);color:#fff;padding:4px 10px;" onclick="closeFishingModal()">✕</button>
+      </div>
+      <div class="fish-modal-body" style="text-align:center;">
+        <div class="fish-card-box" style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border-color:#7dd3fc;">
+          <div style="font-size:13px;font-weight:700;color:#0369a1;margin-bottom:8px;">🏆 ปลาสถิติสูงสุดประจำฟาร์ม</div>
+          ${best ? `
+            <div style="font-size:44px;margin:6px 0;">${best.icon}</div>
+            <div style="font-size:17px;font-weight:800;color:#0f172a;">${best.isKing ? '👑 ไซส์จักรพรรดิ ' : ''}${best.name}</div>
+            <div style="font-size:13px;color:#0284c7;font-weight:700;margin-top:4px;">น้ำหนัก: ${best.weight} กก.</div>
+          ` : `<div style="padding:18px 0;color:#64748b;font-size:13px;">เจ้าของฟาร์มยังไม่เคยตกปลาเลย 🐟</div>`}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+          <div class="fish-card-box">
+            <div style="font-size:11px;color:#64748b;">ตกปลาไปแล้ว</div>
+            <div style="font-size:18px;font-weight:800;color:#0284c7;">${Number(ff.totalCaught) || 0} ตัว</div>
+          </div>
+          <div class="fish-card-box">
+            <div style="font-size:11px;color:#64748b;">สมุดภาพปลา</div>
+            <div style="font-size:18px;font-weight:800;color:#059669;">${speciesCount} / 10 ชนิด</div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('fishing-modal-backdrop').classList.add('open');
+  }
+
+  function renderFishingModal() {
+    const card = document.getElementById('fishing-modal-card');
+    if (!card) return;
+    const f = getFishingState();
+    const rod = getEquippedRod(f);
+    const line = getEquippedLine(f);
+    const bait = getEquippedBait(f);
+    const lucky = isLuckyTideActive();
+    const luckyRemainSec = lucky ? Math.max(1, Math.ceil((f.luckyUntil - Date.now()) / 1000)) : 0;
+    const trapPending = getPendingTrapFishCount(f);
+
+    let bodyHtml = '';
+
+    // ------------------------------------------------------------------------
+    // TAB 1: บ่อตกปลา & มินิเกม
+    // ------------------------------------------------------------------------
+    if (activeTab === 'pond') {
+      const baitOptionsHtml = BAIT_CATALOG.map(b => {
+        const qty = Number(f.baits[b.id]) || 0;
+        const selected = f.equippedBait === b.id && qty > 0;
+        return `<button type="button" data-select-bait="${b.id}" style="padding:5px 8px;border-radius:8px;border:1.5px solid ${selected ? '#0284c7' : '#cbd5e1'};background:${selected ? '#e0f2fe' : '#fff'};font-size:11.5px;font-weight:700;cursor:pointer;opacity:${qty > 0 ? 1 : 0.45};">
+          ${b.icon} ${b.name} (${qty})
+        </button>`;
+      }).join('');
+
+      let pondStageHtml = '';
+      if (gamePhase === 'idle') {
+        pondStageHtml = `
+          <div style="text-align:center;padding:18px 10px;background:linear-gradient(180deg,#e0f2fe,#bae6fd);border-radius:16px;border:2px solid #7dd3fc;">
+            <div style="font-size:44px;margin-bottom:6px;">🌊🎣🌊</div>
+            <div style="font-size:14px;font-weight:700;color:#0369a1;margin-bottom:12px;">
+              ${bait ? `พร้อมตกด้วย ${bait.icon} ${bait.name} (เหลือ ${f.baits[bait.id]} ชิ้น)` : 'ไม่มีเหยื่อในกระเป๋า (ใช้เศษขนมปังฟรีสำหรับปลาทั่วไป)'}
+            </div>
+            <button id="btn-fish-cast" class="fish-btn fish-btn-primary" style="font-size:15px;padding:12px 26px;box-shadow:0 4px 12px rgba(2,132,199,0.35);">
+              🎣 เหวี่ยงเบ็ดตกปลา
+            </button>
+          </div>
+        `;
+      } else if (gamePhase === 'waiting') {
+        pondStageHtml = `
+          <div style="text-align:center;padding:24px 10px;background:linear-gradient(180deg,#0284c7,#0369a1);color:#fff;border-radius:16px;">
+            <div style="font-size:42px;margin-bottom:8px;">🛟💦</div>
+            <div style="font-size:16px;font-weight:800;">กำลังรอปลากินเบ็ด...</div>
+            <div style="font-size:12px;color:#bae6fd;margin-top:4px;">จับตาดูทุ่นลอยน้ำให้ดี!</div>
+          </div>
+        `;
+      } else if (gamePhase === 'bite') {
+        pondStageHtml = `
+          <div style="text-align:center;padding:20px 10px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border-radius:16px;">
+            <div style="font-size:44px;margin-bottom:6px;">❗🐟❗</div>
+            <div style="font-size:18px;font-weight:900;margin-bottom:10px;">ปลากินเบ็ดแล้ว! รีบวัดเบ็ด!</div>
+            <button id="btn-fish-hook" class="fish-btn" style="background:#fff;color:#dc2626;font-size:16px;padding:12px 28px;font-weight:900;">
+              ⚡ วัดเบ็ดดึงปลา!
+            </button>
+          </div>
+        `;
+      } else if (gamePhase === 'reeling') {
+        const rc = RARITY_COLORS[hookedFish.rarity] || RARITY_COLORS.Common;
+        pondStageHtml = `
+          <div style="padding:14px;background:#0f172a;color:#fff;border-radius:16px;border:2px solid #38bdf8;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:13px;font-weight:700;color:#7dd3fc;">เลี้ยงแถบสีเขียวให้อยู่ตรงตัวปลา!</span>
+              <span style="background:${rc.badge};padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">ระดับ ${hookedFish.rarity}</span>
+            </div>
+            <!-- หลอดแรงดึง -->
+            <div style="position:relative;height:36px;background:#1e293b;border-radius:12px;border:2px solid #475569;overflow:hidden;margin-bottom:10px;">
+              <div id="fish-mg-bar" style="position:absolute;top:2px;bottom:2px;left:35%;width:30%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:8px;opacity:0.85;"></div>
+              <div id="fish-mg-icon" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:22px;pointer-events:none;">🐟</div>
+            </div>
+            <!-- หลอดความคืบหน้าการจับ -->
+            <div style="height:12px;background:#334155;border-radius:99px;overflow:hidden;margin-bottom:12px;">
+              <div id="fish-mg-progress" style="height:100%;width:28%;background:linear-gradient(90deg,#38bdf8,#34d399);transition:width 0.05s;"></div>
+            </div>
+            <button id="btn-fish-reel-hold" class="fish-btn fish-btn-amber" style="width:100%;padding:14px;font-size:16px;user-select:none;-webkit-user-select:none;">
+              ✊ กดค้าง / แตะรัว เพื่อดึงรอก!
+            </button>
+          </div>
+        `;
+      }
+
+      bodyHtml = `
+        ${lucky ? `
+          <div style="background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;padding:8px 12px;border-radius:12px;font-size:12.5px;font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;">
+            <span>✨ บ่อน้ำเรืองแสงทำงานอยู่! (โอกาสปลาหายาก x2)</span>
+            <span>เหลือ ${luckyRemainSec} วิ</span>
+          </div>
+        ` : `
+          <div style="background:#f1f5f9;color:#475569;padding:7px 12px;border-radius:10px;font-size:11.5px;margin-bottom:10px;">
+            💡 <b>ทริค:</b> ตอบคำถามกับ <b>หุ่นยนต์ QUIZ</b> ด้านหน้าบ่อน้ำให้ถูก เพื่อเปิดบัฟ <b>✨ บ่อน้ำเรืองแสง</b>!
+          </div>
+        `}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <div class="fish-card-box" style="margin:0;padding:8px 10px;">
+            <div style="font-size:11px;color:#64748b;">รอกที่สวมใส่</div>
+            <div style="font-size:13px;font-weight:800;">${rod.icon} ${rod.name}</div>
+          </div>
+          <div class="fish-card-box" style="margin:0;padding:8px 10px;">
+            <div style="font-size:11px;color:#64748b;">สายเอ็นที่สวมใส่</div>
+            <div style="font-size:13px;font-weight:800;">${line.icon} ${line.name}</div>
+          </div>
+        </div>
+
+        <div class="fish-card-box" style="padding:8px 10px;">
+          <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:6px;">🪱 เลือกเหยื่อตกปลา:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${baitOptionsHtml}</div>
+        </div>
+
+        ${pondStageHtml}
+
+        ${f.trapLevel > 0 ? `
+          <div class="fish-card-box" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;background:#f0fdf4;border-color:#86efac;">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#166534;">🧺 ลอบดักปลา Lv.${f.trapLevel}</div>
+              <div style="font-size:11.5px;color:#15803d;">ดักปลาได้แล้ว: <b>${trapPending}</b> / ${TRAP_UPGRADES[f.trapLevel - 1].capacity} ตัว</div>
+            </div>
+            <button id="btn-collect-trap" class="fish-btn fish-btn-green" ${trapPending === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
+              เก็บปลาทั้งหมด
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // ------------------------------------------------------------------------
+    // TAB 2: กระเป๋าปลา & อัพเวลสัตว์เลี้ยง
+    // ------------------------------------------------------------------------
+    else if (activeTab === 'bag') {
+      const ownedPets = Array.isArray(state.pets) ? state.pets : [];
+      if (!selectedPetForFeed || !ownedPets.includes(selectedPetForFeed)) {
+        selectedPetForFeed = (Array.isArray(state.activePets) && state.activePets[0]) || ownedPets[0] || '';
+      }
+
+      let petSelectorHtml = '';
+      if (ownedPets.length === 0) {
+        petSelectorHtml = `<div style="font-size:12px;color:#64748b;">ยังไม่มีสัตว์เลี้ยง — สามารถขายปลาเป็นเหรียญได้เลย หรือไปฟักไข่สัตว์เลี้ยงในร้านค้าก่อนนะ!</div>`;
+      } else {
+        const petOpts = ownedPets.map(pid => {
+          const pDef = (typeof PET_DEFS !== 'undefined' && PET_DEFS[pid]) || { icon: '🐾', name: pid };
+          const pSt = typeof getPetStats === 'function' ? getPetStats(pid) : { level: 1, maxLevel: 10 };
+          return `<option value="${pid}" ${pid === selectedPetForFeed ? 'selected' : ''}>${pDef.icon} ${pDef.name} (Lv.${pSt.level}/${pSt.maxLevel})</option>`;
+        }).join('');
+
+        const curPetDef = (typeof PET_DEFS !== 'undefined' && PET_DEFS[selectedPetForFeed]) || { icon: '🐾', name: selectedPetForFeed };
+        const curPetSt = typeof getPetStats === 'function' ? getPetStats(selectedPetForFeed) : { level: 1, maxLevel: 10, star: 1 };
+        const curExp = Number(f.petExp[selectedPetForFeed]) || 0;
+        const reqExp = getPetReqExp(curPetSt.level);
+        const pct = curPetSt.level >= curPetSt.maxLevel ? 100 : Math.min(100, Math.round((curExp / reqExp) * 100));
+        const favFishObj = FISH_CATALOG.find(x => x.favPet === selectedPetForFeed);
+
+        petSelectorHtml = `
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+            <span style="font-size:12.5px;font-weight:700;">🐾 เลือกสัตว์เลี้ยง:</span>
+            <select id="select-feed-pet" style="flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid #cbd5e1;font-weight:700;font-size:12.5px;">
+              ${petOpts}
+            </select>
+          </div>
+          <div style="background:#fff;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
+              <span>${curPetDef.icon} ${curPetDef.name} • Lv.${curPetSt.level}/${curPetSt.maxLevel} (${'⭐'.repeat(curPetSt.star)})</span>
+              <span style="color:#059669;">${curPetSt.level >= curPetSt.maxLevel ? 'MAX' : `${curExp}/${reqExp} EXP`}</span>
+            </div>
+            <div style="height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#10b981,#34d399);"></div>
+            </div>
+            ${favFishObj ? `<div style="font-size:11px;color:#0284c7;margin-top:4px;">💖 ปลาโปรด: <b>${favFishObj.icon} ${favFishObj.name}</b> (ป้อนแล้วได้ EXP x1.5!)</div>` : ''}
+          </div>
+        `;
+      }
+
+      let totalBagCoins = 0;
+      const bagItemsHtml = f.bag.length === 0
+        ? `<div style="text-align:center;padding:24px;color:#64748b;font-size:13px;">ยังไม่มีปลาในกระเป๋า ไปตกปลาที่แท็บแรกกันเลย! 🎣</div>`
+        : f.bag.map(item => {
+            const fish = FISH_CATALOG.find(x => x.id === item.fishId) || FISH_CATALOG[0];
+            const rc = RARITY_COLORS[fish.rarity] || RARITY_COLORS.Common;
+            const price = calcFishSellPrice(fish, item.isKing);
+            const exp = calcFishFeedExp(fish, item.isKing, selectedPetForFeed);
+            const isFav = selectedPetForFeed && fish.favPet === selectedPetForFeed;
+            totalBagCoins += price;
+
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:${rc.bg};border:1.5px solid ${rc.border};border-radius:12px;padding:8px 10px;margin-bottom:7px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:800;color:${rc.text};">
+                    ${item.isKing ? '👑 ' : ''}${fish.icon} ${fish.name} <span style="font-size:11px;font-weight:600;">(${item.weight} กก.)</span>
+                  </div>
+                  <div style="font-size:11px;color:#475569;">
+                    ราคา ${price.toLocaleString()} 🪙 • ป้อนสัตว์เลี้ยง +${exp} EXP ${isFav ? '<b style="color:#db2777;">(💖 ปลาโปรด!)</b>' : ''}
+                  </div>
+                </div>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                  <button class="fish-btn fish-btn-amber" style="padding:5px 9px;font-size:11.5px;" data-sell-fish="${item.uid}">ขาย</button>
+                  ${ownedPets.length > 0 ? `<button class="fish-btn fish-btn-green" style="padding:5px 9px;font-size:11.5px;" data-feed-fish="${item.uid}">🍖 ป้อน</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      bodyHtml = `
+        <div class="fish-card-box" style="background:#f0fdf4;border-color:#86efac;">
+          ${petSelectorHtml}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:13px;font-weight:800;">🐟 ปลาในกระเป๋า (${f.bag.length} ตัว)</span>
+          ${f.bag.length > 0 ? `<button id="btn-sell-all-fish" class="fish-btn fish-btn-amber" style="padding:6px 12px;font-size:12px;">💰 ขายทั้งหมด (+${totalBagCoins.toLocaleString()} 🪙)</button>` : ''}
+        </div>
+        ${bagItemsHtml}
+      `;
+    }
+
+    // ------------------------------------------------------------------------
+    // TAB 3: ร้านค้าอุปกรณ์ & ลอบดักปลา
+    // ------------------------------------------------------------------------
+    else if (activeTab === 'shop') {
+      const rodsHtml = ROD_CATALOG.map(r => {
+        const owned = f.ownedRods.includes(r.id);
+        const equipped = f.equippedRod === r.id;
+        return `
+          <div class="fish-card-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">${r.icon} ${r.name} <span style="font-size:11px;color:#0284c7;">(Tier ${r.tier})</span></div>
+              <div style="font-size:11px;color:#475569;">${r.desc}</div>
+            </div>
+            ${equipped
+              ? `<span style="font-size:11.5px;font-weight:800;color:#059669;background:#dcfce7;padding:5px 10px;border-radius:8px;">✅ ใช้อยู่</span>`
+              : owned
+                ? `<button class="fish-btn fish-btn-primary" style="padding:6px 10px;font-size:11.5px;" data-equip-rod="${r.id}">สวมใส่</button>`
+                : `<button class="fish-btn fish-btn-amber" style="padding:6px 10px;font-size:11.5px;" data-buy-rod="${r.id}">${r.price.toLocaleString()} 🪙</button>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const linesHtml = LINE_CATALOG.map(l => {
+        const owned = f.ownedLines.includes(l.id);
+        const equipped = f.equippedLine === l.id;
+        return `
+          <div class="fish-card-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">${l.icon} ${l.name} <span style="font-size:11px;color:#0284c7;">(Tier ${l.tier})</span></div>
+              <div style="font-size:11px;color:#475569;">${l.desc}</div>
+            </div>
+            ${equipped
+              ? `<span style="font-size:11.5px;font-weight:800;color:#059669;background:#dcfce7;padding:5px 10px;border-radius:8px;">✅ ใช้อยู่</span>`
+              : owned
+                ? `<button class="fish-btn fish-btn-primary" style="padding:6px 10px;font-size:11.5px;" data-equip-line="${l.id}">สวมใส่</button>`
+                : `<button class="fish-btn fish-btn-amber" style="padding:6px 10px;font-size:11.5px;" data-buy-line="${l.id}">${l.price.toLocaleString()} 🪙</button>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const baitsHtml = BAIT_CATALOG.map(b => {
+        const qty = Number(f.baits[b.id]) || 0;
+        return `
+          <div class="fish-card-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">${b.icon} ${b.name} <span style="font-size:11px;color:#059669;">(มี ${qty} ชิ้น)</span></div>
+              <div style="font-size:11px;color:#475569;">${b.desc}</div>
+            </div>
+            <button class="fish-btn fish-btn-green" style="padding:6px 10px;font-size:11.5px;flex-shrink:0;" data-buy-bait="${b.id}">
+              +${b.packQty} ชิ้น (${b.price.toLocaleString()} 🪙)
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const nextTrap = TRAP_UPGRADES[f.trapLevel];
+      const trapHtml = `
+        <div class="fish-card-box" style="background:#f0fdf4;border-color:#86efac;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:13.5px;font-weight:800;color:#166534;">🧺 ลอบดักปลาอัตโนมัติ (ปัจจุบัน: ${f.trapLevel === 0 ? 'ยังไม่มี' : `Lv.${f.trapLevel}`})</div>
+            <div style="font-size:11px;color:#15803d;">${nextTrap ? nextTrap.desc : 'อัปเกรดถึงระดับสูงสุด Lv.3 แล้ว!'}</div>
+          </div>
+          ${nextTrap ? `<button id="btn-upgrade-trap" class="fish-btn fish-btn-green" style="padding:6px 10px;font-size:11.5px;flex-shrink:0;">อัป Lv.${nextTrap.level} (${nextTrap.price.toLocaleString()} 🪙)</button>` : ''}
+        </div>
+      `;
+
+      bodyHtml = `
+        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:8px;">💰 เหรียญของคุณ: <b style="color:#d97706;">${(Number(state.coins) || 0).toLocaleString()} 🪙</b></div>
+        <div style="font-size:13px;font-weight:800;margin:8px 0 6px;">🧺 ลอบดักปลาอัตโนมัติ</div>
+        ${trapHtml}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 6px;">🪱 เหยื่อตกปลา</div>
+        ${baitsHtml}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 6px;">🎣 รอกตกปลา (อัปเกรดถาวร)</div>
+        ${rodsHtml}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 6px;">🧵 สายเอ็นตกปลา (อัปเกรดถาวร)</div>
+        ${linesHtml}
+      `;
+    }
+
+    // ------------------------------------------------------------------------
+    // TAB 4: สมุดภาพพันธุ์ปลา & ฉายาตกปลา
+    // ------------------------------------------------------------------------
+    else if (activeTab === 'book') {
+      const discoveredCount = Object.keys(f.encyclopedia).length;
+
+      const milestonesHtml = ENCYCLOPEDIA_MILESTONES.map(m => {
+        const claimed = !!f.claimedMilestones[m.count];
+        const ready = discoveredCount >= m.count && !claimed;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#fff;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:700;">🎁 ${m.label} (+${m.rewardCoins.toLocaleString()} 🪙)</span>
+            ${claimed
+              ? `<span style="font-size:11px;color:#059669;font-weight:700;">✅ รับแล้ว</span>`
+              : ready
+                ? `<button class="fish-btn fish-btn-amber" style="padding:4px 10px;font-size:11px;" data-claim-ms="${m.count}">รับรางวัล!</button>`
+                : `<span style="font-size:11px;color:#64748b;">${discoveredCount}/${m.count}</span>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const fishGridHtml = FISH_CATALOG.map(fish => {
+        const rec = f.encyclopedia[fish.id];
+        const rc = RARITY_COLORS[fish.rarity] || RARITY_COLORS.Common;
+        return `
+          <div style="background:${rec ? rc.bg : '#f1f5f9'};border:1.5px solid ${rec ? rc.border : '#cbd5e1'};border-radius:12px;padding:8px;text-align:center;">
+            <div style="font-size:26px;">${rec ? fish.icon : '❓'}</div>
+            <div style="font-size:12px;font-weight:800;color:${rec ? rc.text : '#64748b'};margin-top:2px;">
+              ${rec ? `${rec.hasKing ? '👑 ' : ''}${fish.name}` : 'ยังไม่ค้นพบ'}
+            </div>
+            <div style="font-size:10.5px;color:#64748b;">${fish.rarity} • ${rec ? `สูงสุด ${rec.maxWeight} กก.` : `Tier ${fish.tier}`}</div>
+          </div>
+        `;
+      }).join('');
+
+      const titlesHtml = FISHING_TITLES_META.map(t => {
+        const unlocked = t.check(f);
+        return `
+          <div class="fish-card-box" style="padding:9px 11px;background:${unlocked ? '#fffbeb' : '#f8fafc'};border-color:${unlocked ? '#fcd34d' : '#e2e8f0'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:13px;font-weight:800;">${t.name}</span>
+              <span style="font-size:11px;font-weight:700;color:${unlocked ? '#059669' : '#64748b'};">${unlocked ? '✅ ปลดล็อกแล้ว' : t.progress(f)}</span>
+            </div>
+            <div style="font-size:11px;color:#475569;margin:3px 0 6px;">เงื่อนไข: ${t.reqLabel}</div>
+            ${unlocked ? `
+              <div style="display:flex;gap:6px;">
+                <button class="fish-btn" style="padding:4px 9px;font-size:11px;background:#fff;border:1px solid #94a3b8;" data-equip-title-display="${t.name}">🏷️ แสดงฉายา</button>
+                <button class="fish-btn fish-btn-green" style="padding:4px 9px;font-size:11px;" data-equip-title-stat="${t.name}">⚡ ใช้สเตตัส</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      bodyHtml = `
+        <div class="fish-card-box" style="background:#eff6ff;border-color:#93c5fd;">
+          <div style="font-size:13px;font-weight:800;color:#1d4ed8;margin-bottom:6px;">📖 รางวัลสะสมสมุดภาพปลา (${discoveredCount}/10 สายพันธุ์)</div>
+          ${milestonesHtml}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">
+          ${fishGridHtml}
+        </div>
+        <div style="font-size:13px;font-weight:800;margin-bottom:6px;">🏅 ฉายานักตกปลา (ใช้ได้ทั้ง 2 ช่อง)</div>
+        ${titlesHtml}
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="fish-modal-header">
+        <div>
+          <div style="font-size:16px;font-weight:800;">🎣 บ่อตกปลาแห่งเกาะฟาร์ม</div>
+          <div style="font-size:11px;color:#bae6fd;">ตกปลาแล้ว ${f.totalCaught} ตัว • ป้อนสัตว์เลี้ยง ${f.totalFed} ตัว</div>
+        </div>
+        <button class="fish-btn" style="background:rgba(255,255,255,0.2);color:#fff;padding:5px 11px;" onclick="closeFishingModal()">✕</button>
+      </div>
+      <div class="fish-tabs">
+        <button class="fish-tab-btn ${activeTab === 'pond' ? 'active' : ''}" data-fish-tab="pond">🎣 ตกปลา</button>
+        <button class="fish-tab-btn ${activeTab === 'bag' ? 'active' : ''}" data-fish-tab="bag">🐟 กระเป๋า (${f.bag.length})</button>
+        <button class="fish-tab-btn ${activeTab === 'shop' ? 'active' : ''}" data-fish-tab="shop">🛒 ร้านอุปกรณ์</button>
+        <button class="fish-tab-btn ${activeTab === 'book' ? 'active' : ''}" data-fish-tab="book">📖 สมุดปลา</button>
+      </div>
+      <div class="fish-modal-body">${bodyHtml}</div>
+    `;
+
+    bindModalEvents(card);
+  }
+
+  function bindModalEvents(card) {
+    const f = getFishingState();
+
+    // สลับแท็บ
+    card.querySelectorAll('[data-fish-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (gamePhase !== 'idle') return;
+        activeTab = btn.dataset.fishTab;
+        renderFishingModal();
+      });
+    });
+
+    // เลือกเหยื่อ
+    card.querySelectorAll('[data-select-bait]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const bId = btn.dataset.selectBait;
+        if ((f.baits[bId] || 0) > 0) {
+          f.equippedBait = bId;
+          renderFishingModal();
+        }
+      });
+    });
+
+    // ปุ่มตกปลา
+    const castBtn = card.querySelector('#btn-fish-cast');
+    if (castBtn) castBtn.addEventListener('click', startCastFishing);
+
+    const hookBtn = card.querySelector('#btn-fish-hook');
+    if (hookBtn) hookBtn.addEventListener('click', beginReelingMinigame);
+
+    const reelHoldBtn = card.querySelector('#btn-fish-reel-hold');
+    if (reelHoldBtn) {
+      reelHoldBtn.addEventListener('pointerdown', e => { e.preventDefault(); isHoldingReel = true; });
+      reelHoldBtn.addEventListener('pointerup', () => { isHoldingReel = false; });
+      reelHoldBtn.addEventListener('pointerleave', () => { isHoldingReel = false; });
+    }
+
+    const collectTrapBtn = card.querySelector('#btn-collect-trap');
+    if (collectTrapBtn) collectTrapBtn.addEventListener('click', collectFishTrap);
+
+    // กระเป๋าปลา & ป้อนสัตว์เลี้ยง
+    const petSel = card.querySelector('#select-feed-pet');
+    if (petSel) {
+      petSel.addEventListener('change', () => {
+        selectedPetForFeed = petSel.value;
+        renderFishingModal();
+      });
+    }
+    const sellAllBtn = card.querySelector('#btn-sell-all-fish');
+    if (sellAllBtn) sellAllBtn.addEventListener('click', sellAllFish);
+
+    card.querySelectorAll('[data-sell-fish]').forEach(btn => {
+      btn.addEventListener('click', () => sellSingleFish(btn.dataset.sellFish));
+    });
+    card.querySelectorAll('[data-feed-fish]').forEach(btn => {
+      btn.addEventListener('click', () => feedFishToPet(btn.dataset.feedFish, selectedPetForFeed));
+    });
+
+    // ร้านอุปกรณ์
+    card.querySelectorAll('[data-buy-rod]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const r = ROD_CATALOG.find(x => x.id === btn.dataset.buyRod);
+        if (!r || (state.coins || 0) < r.price) return showFloatingText('🪙 เหรียญไม่พอซื้อรอกตกปลา', '#f87171');
+        state.coins -= r.price;
+        f.ownedRods.push(r.id);
+        f.equippedRod = r.id;
+        if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+        showFloatingText(`🎣 ซื้อและสวมใส่ ${r.name} เรียบร้อย!`, '#34d399');
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+    card.querySelectorAll('[data-equip-rod]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        f.equippedRod = btn.dataset.equipRod;
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+
+    card.querySelectorAll('[data-buy-line]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const l = LINE_CATALOG.find(x => x.id === btn.dataset.buyLine);
+        if (!l || (state.coins || 0) < l.price) return showFloatingText('🪙 เหรียญไม่พอซื้อสายเอ็น', '#f87171');
+        state.coins -= l.price;
+        f.ownedLines.push(l.id);
+        f.equippedLine = l.id;
+        if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+        showFloatingText(`🧵 ซื้อและสวมใส่ ${l.name} เรียบร้อย!`, '#34d399');
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+    card.querySelectorAll('[data-equip-line]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        f.equippedLine = btn.dataset.equipLine;
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+
+    card.querySelectorAll('[data-buy-bait]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const b = BAIT_CATALOG.find(x => x.id === btn.dataset.buyBait);
+        if (!b || (state.coins || 0) < b.price) return showFloatingText('🪙 เหรียญไม่พอซื้อเหยื่อ', '#f87171');
+        state.coins -= b.price;
+        f.baits[b.id] = (Number(f.baits[b.id]) || 0) + b.packQty;
+        f.equippedBait = b.id;
+        if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+        showFloatingText(`🪱 ซื้อ ${b.name} +${b.packQty} ชิ้น!`, '#34d399');
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+
+    const upgTrapBtn = card.querySelector('#btn-upgrade-trap');
+    if (upgTrapBtn) {
+      upgTrapBtn.addEventListener('click', () => {
+        const nextTrap = TRAP_UPGRADES[f.trapLevel];
+        if (!nextTrap || (state.coins || 0) < nextTrap.price) return showFloatingText('🪙 เหรียญไม่พออัปเกรดลอบดักปลา', '#f87171');
+        state.coins -= nextTrap.price;
+        f.trapLevel = nextTrap.level;
+        f.trapLastCollect = Date.now();
+        if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+        showFloatingText(`🧺 อัปเกรดลอบดักปลาเป็น Lv.${f.trapLevel} สำเร็จ!`, '#34d399');
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    }
+
+    // รางวัลสมุดภาพปลา & ฉายา
+    card.querySelectorAll('[data-claim-ms]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cnt = Number(btn.dataset.claimMs);
+        const ms = ENCYCLOPEDIA_MILESTONES.find(x => x.count === cnt);
+        if (!ms || f.claimedMilestones[cnt] || Object.keys(f.encyclopedia).length < cnt) return;
+        f.claimedMilestones[cnt] = true;
+        state.coins = (Number(state.coins) || 0) + ms.rewardCoins;
+        if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+        showFloatingText(`🎁 รับรางวัลสมุดภาพปลา +${ms.rewardCoins.toLocaleString()} 🪙!`, '#fbbf24');
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
+        renderFishingModal();
+      });
+    });
+
+    card.querySelectorAll('[data-equip-title-display]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tName = btn.dataset.equipTitleDisplay;
+        if (typeof setDisplayTitleSlot === 'function') setDisplayTitleSlot(tName);
+        showFloatingText(`🏷️ ตั้งฉายาที่แสดง: ${tName}`, '#74b9ff');
+      });
+    });
+
+    card.querySelectorAll('[data-equip-title-stat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tName = btn.dataset.equipTitleStat;
+        if (typeof setActiveStatTitleSlot === 'function') setActiveStatTitleSlot(tName);
+        showFloatingText(`⚡ สวมใส่สเตตัสฉายา: ${tName}`, '#55efc4');
+      });
+    });
+  }
+
+  setTimeout(init3DWellFishing, 700);
+})();
   </script>
 
 </body>
