@@ -7368,6 +7368,7 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
             if (res && res.success) {
               state.hallOfFameTop3 = res.top3 || [];
               state.hallOfFamePopularTop3 = res.topPopular || [];
+              state.hallOfFameFishingTop3 = res.topFishing || res.hallOfFameFishingTop3 || [];
               state.myFarmLikes = Number(res.myLikes) || 0;
 
               const myLikesEl = document.getElementById('hof-my-likes-count');
