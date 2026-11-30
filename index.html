@@ -7385,12 +7385,6 @@ const FISH_CATALOG = [
     { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: `สะสมสมุดภาพปลาครบ ${FISH_CATALOG.length}/${FISH_CATALOG.length} ชนิด`, check: f => Object.keys(f.encyclopedia || {}).length >= FISH_CATALOG.length, progress: f => `${Object.keys(f.encyclopedia || {}).length}/${FISH_CATALOG.length}` }
   ];
 
-  const TRAP_UPGRADES = [
-    { level: 1, price: 2500, intervalSec: 180, capacity: 4, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 3 นาที (เก็บได้สูงสุด 4 ตัว)' },
-    { level: 2, price: 11000, intervalSec: 120, capacity: 8, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 2 นาที (เก็บได้สูงสุด 8 ตัว, มีโอกาสได้ปลา Rare)' },
-    { level: 3, price: 32000, intervalSec: 75, capacity: 15, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 75 วินาที (เก็บได้สูงสุด 15 ตัว, โอกาส Rare สูง)' }
-  ];
-
   const ENCYCLOPEDIA_MILESTONES = [
     { count: 3, rewardCoins: 1000, label: 'สะสมครบ 3 สายพันธุ์' },
     { count: 6, rewardCoins: 5000, label: 'สะสมครบ 6 สายพันธุ์' },
