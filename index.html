@@ -7385,14 +7385,6 @@ const FISH_CATALOG = [
     { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: `สะสมสมุดภาพปลาครบ ${FISH_CATALOG.length}/${FISH_CATALOG.length} ชนิด`, check: f => Object.keys(f.encyclopedia || {}).length >= FISH_CATALOG.length, progress: f => `${Object.keys(f.encyclopedia || {}).length}/${FISH_CATALOG.length}` }
   ];
 
- 
-  const FISHING_TITLES_META = [
-    { id: 'angler_rookie', name: '🎣 นักตกปลามือสมัครเล่น', reqLabel: 'ตกปลาครบ 10 ตัว', check: f => (f.totalCaught || 0) >= 10, progress: f => `${Math.min(10, f.totalCaught || 0)}/10` },
-    { id: 'pet_fish_chef', name: '🐟 เชฟประจำคอกสัตว์', reqLabel: 'ป้อนปลาให้สัตว์เลี้ยงครบ 20 ตัว', check: f => (f.totalFed || 0) >= 20, progress: f => `${Math.min(20, f.totalFed || 0)}/20` },
-    { id: 'well_guardian', name: '🌊 เจ้าแห่งบ่อน้ำศักดิ์สิทธิ์', reqLabel: 'ตกปลาระดับ Legendary ได้ 1 ตัว', check: f => (f.legendaryCaught || 0) >= 1, progress: f => `${Math.min(1, f.legendaryCaught || 0)}/1` },
-    { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: 'สะสมสมุดภาพปลาครบ 10/10 ชนิด', check: f => Object.keys(f.encyclopedia || {}).length >= 10, progress: f => `${Object.keys(f.encyclopedia || {}).length}/10` }
-  ];
-
   const RARITY_COLORS = {
     Common: { bg: '#f1f5f9', border: '#cbd5e1', text: '#334155', badge: '#64748b' },
     Rare: { bg: '#eff6ff', border: '#93c5fd', text: '#1d4ed8', badge: '#2563eb' },
