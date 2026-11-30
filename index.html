@@ -7226,7 +7226,13 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
       pools.forEach(arr => {
         if (!Array.isArray(arr)) return;
         arr.forEach(u => {
-          const fData = u.fishing || (u.saveData && u.saveData.fishing) || (u.farmData && u.farmData.fishing);
+          const fData = (u.activeEffects && u.activeEffects.fishing)
+  || (u.gameData && u.gameData.activeEffects && u.gameData.activeEffects.fishing)
+  || (u.saveData && u.saveData.activeEffects && u.saveData.activeEffects.fishing)
+  || (u.farmData && u.farmData.activeEffects && u.farmData.activeEffects.fishing)
+  || u.fishing
+  || (u.saveData && u.saveData.fishing)
+  || (u.farmData && u.farmData.fishing);
           addEntry(u.username || u.id || u.name, u.displayName || u.name || u.username, fData);
         });
       });
