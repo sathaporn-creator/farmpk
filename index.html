@@ -4878,7 +4878,8 @@ function normalizePlotsArray(arr) {
           </div>
         `;
       }).join('');
-    }
+  if (typeof enhanceTitleCardsWithTwoSlots === 'function') enhanceTitleCardsWithTwoSlots();
+}
 
     function equipTitleNow(titleText) {
       state.user.activeTitle = titleText;
@@ -5999,18 +6000,18 @@ function findTitleByNameOrId(val) {
 }
 
 // เริ่มต้นค่า 2 ช่อง: ฉายาที่แสดง (displayTitle) และ ฉายาที่ใช้ (activeStatTitle)
-function ensureTitleSlotsInitialized() {
+function ensureTitlesSlotsInitialized() {
   const defaultTitle = TITLE_CATALOG[0].name;
-  const fallbackCurrent = state.user.activeTitle || state.user.title || defaultTitle;
+  const savedDisplay = (state.stats && state.stats.displayTitle) || '';
+  const savedStat = (state.stats && state.stats.activeStatTitle) || '';
+  const currentServerTitle = (state.user.activeTitle && state.user.activeTitle !== defaultTitle) ? state.user.activeTitle : '';
 
-  if (!state.user.displayTitle) {
-    state.user.displayTitle = fallbackCurrent;
-  }
-  if (!state.user.activeStatTitle) {
-    state.user.activeStatTitle = (state.stats && state.stats.activeStatTitle) || fallbackCurrent;
-  }
-  // ให้ activeTitle ชี้ไปที่ฉายาที่แสดง เพื่อใช้ร่วมกับระบบเดิมและ Hall of Fame ได้ทันที
-  state.user.activeTitle = state.user.displayTitle;
+  const resolvedDisplay = savedDisplay || currentServerTitle || state.user.displayTitle || state.user.activeTitle || defaultTitle;
+  const resolvedStat = savedStat || state.user.activeStatTitle || resolvedDisplay;
+
+  state.user.displayTitle = resolvedDisplay;
+  state.user.activeStatTitle = resolvedStat;
+  state.user.activeTitle = resolvedDisplay;
 }
 
 function getDisplayTitleText() {
@@ -6047,9 +6048,14 @@ function applyTitleXpBonus(baseXp) {
 }
 
 function setDisplayTitleSlot(titleName) {
-  ensureTitleSlotsInitialized();
+  ensureTitlesSlotsInitialized();
   state.user.displayTitle = titleName;
   state.user.activeTitle = titleName;
+  if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+  state.stats.displayTitle = titleName;
+  if (typeof isAppsScript !== 'undefined' && isAppsScript && state.token) {
+    google.script.run.equipTitle(state.token, titleName);
+  }
   renderTitleTwoSlotBar();
   if (typeof updateHUD === 'function') updateHUD();
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
@@ -6073,28 +6079,18 @@ function renderTitleTwoSlotBar() {
 
   let barEl = document.getElementById('title-two-slot-bar');
   if (!barEl) {
-    // พยายามแทรกใต้แถบเลเวลในหน้าต่างระบบฉายาหากมีอยู่
-    const modalCandidate = Array.from(document.querySelectorAll('div')).find(el =>
-      el.textContent && el.textContent.includes('ระบบฉายาหลังชื่อ') && el.querySelectorAll('div').length > 3
-    );
+    const modalBox = document.querySelector('#titles-modal-backdrop .modal-box');
+    if (!modalBox) return;
     barEl = document.createElement('div');
     barEl.id = 'title-two-slot-bar';
     barEl.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:10px 0 14px 0;';
-
-    if (modalCandidate) {
-      const levelBanner = Array.from(modalCandidate.querySelectorAll('div')).find(d =>
-        d.textContent && d.textContent.includes('เลเวลปัจจุบัน')
-      );
-      if (levelBanner && levelBanner.parentNode) {
-        levelBanner.parentNode.insertBefore(barEl, levelBanner.nextSibling);
-      } else {
-        modalCandidate.prepend(barEl);
-      }
+    const levelBanner = document.getElementById('xp-detail-banner');
+    if (levelBanner && levelBanner.parentNode) {
+      levelBanner.parentNode.insertBefore(barEl, levelBanner.nextSibling);
     } else {
-      document.body.appendChild(barEl);
+      modalBox.prepend(barEl);
     }
   }
-
   barEl.innerHTML = `
     <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px 12px;color:#0f172a;">
       <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">🏷️ ฉายาที่แสดง (โชว์หลังชื่อ &amp; บน Hall of Fame)</div>
