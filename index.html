@@ -5258,33 +5258,41 @@ function enterGame(res) {
         state.activeEffects.farmSignText = state.stats.farmSignText;
         setTimeout(() => scheduleAutoSave(true), 1200);
       } else if (!state.stats.farmSignText && state.activeEffects.farmSignText) {
-        state.stats.farmSignText = state.activeEffects.farmSignText;
-      }
-      if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = g.plots;
-        normalizePlotsArray(g.plots);
+        }
+    // กู้คืนฉายาที่แสดง และ ฉายาที่ใช้ จากเซฟ (ทั้ง stats และ activeEffects)
+    if (state.activeEffects.displayTitle && !state.stats.displayTitle) {
+      state.stats.displayTitle = state.activeEffects.displayTitle;
     }
-      applyIncomingChatAndPresence(res.chatMessages || [], res.onlineUsers || [], true);
-
-      document.getElementById('auth-modal-backdrop').classList.remove('open');
-      document.getElementById('game-ui').classList.remove('hidden');
-      document.getElementById('robot-badge').classList.remove('hidden');
-      document.getElementById('btn-admin-panel').classList.toggle('hidden', state.role !== 'ADMIN');
-
-      adjustCameraForScreen();
-      syncPlotsVisual();
-      renderShopDock();
-      updateHUD();
-      startBackgroundSyncLoop();
-
-      // แจ้งเตือนเมื่อมีผักโตเต็มที่ระหว่างปิดเกม
-      if (res.gameData && res.gameData.offlineGrownCount > 0) {
-        setTimeout(() => {
-          SFX.playChime();
-          showFloatingText(`🌱 ระหว่างที่ไม่อยู่ มีผักโตเต็มที่ ${res.gameData.offlineGrownCount} แปลง!`, '#55efc4');
-        }, 400);
-      }
+    if (state.activeEffects.activeStatTitle && !state.stats.activeStatTitle) {
+      state.stats.activeStatTitle = state.activeEffects.activeStatTitle;
     }
+    if (typeof ensureTitlesSlotsInitialized === 'function') {
+      ensureTitlesSlotsInitialized();
+    }
+    if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = g.plots;
+      normalizePlotsArray(g.plots);
+  }
+  applyIncomingChatAndPresence(res.chatMessages || [], res.onlineUsers || [], true);
 
+  document.getElementById('auth-modal-backdrop').classList.remove('open');
+  document.getElementById('game-ui').classList.remove('hidden');
+  document.getElementById('robot-badge').classList.remove('hidden');
+  document.getElementById('btn-admin-panel').classList.toggle('hidden', state.role !== 'ADMIN');
+
+  adjustCameraForScreen();
+  syncPlotsVisual();
+  renderShopDock();
+  updateHUD();
+  startBackgroundSyncLoop();
+
+  // แจ้งเตือนเมื่อมีผักโตเต็มที่ระหว่างปิดเกม
+  if (res.gameData && res.gameData.offlineGrownCount > 0) {
+    setTimeout(() => {
+      SFX.playChime();
+      showFloatingText(`🌱 ระหว่างที่ไม่อยู่ มีผักโตเต็มที่ ${res.gameData.offlineGrownCount} แปลง!`, '#55efc4');
+    }, 400);
+  }
+}
     function doRegister() {
       SFX.init();
       const u = document.getElementById('reg-user').value, n = document.getElementById('reg-name').value;
@@ -6053,6 +6061,8 @@ function setDisplayTitleSlot(titleName) {
   state.user.activeTitle = titleName;
   if (!state.stats || typeof state.stats !== 'object') state.stats = {};
   state.stats.displayTitle = titleName;
+  if (!state.activeEffects || typeof state.activeEffects !== 'object') state.activeEffects = {};
+  state.activeEffects.displayTitle = titleName;
   if (typeof isAppsScript !== 'undefined' && isAppsScript && state.token) {
     google.script.run.equipTitle(state.token, titleName);
   }
@@ -6062,10 +6072,12 @@ function setDisplayTitleSlot(titleName) {
 }
 
 function setActiveStatTitleSlot(titleName) {
-  ensureTitleSlotsInitialized();
+  ensureTitlesSlotsInitialized();
   state.user.activeStatTitle = titleName;
   if (!state.stats || typeof state.stats !== 'object') state.stats = {};
   state.stats.activeStatTitle = titleName;
+  if (!state.activeEffects || typeof state.activeEffects !== 'object') state.activeEffects = {};
+  state.activeEffects.activeStatTitle = titleName;
   renderTitleTwoSlotBar();
   if (typeof updateHUD === 'function') updateHUD();
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true);
