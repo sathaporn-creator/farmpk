@@ -7304,16 +7304,7 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
       return;
     }
 
-      const _origRenderHof = window.renderHallOfFameTop3;
-      window.renderHallOfFameTop3 = function (listInput) {
-        if (currentHofCategory === 'donate') {
-          if (typeof _origRenderHof === 'function') {
-            _origRenderHof(listInput);
-          }
-          return;
-        }
-
-        const list = Array.isArray(listInput) ? listInput : [];
+      const list = Array.isArray(listInput) ? listInput : [];
         const container = document.getElementById('hof-top3-list');
         if (!container) return;
 
