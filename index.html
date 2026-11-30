@@ -1958,7 +1958,7 @@ const MAX_PLOTS = 20;
 function createEmptyPlots() {
   return Array.from({ length: MAX_PLOTS }, (_, i) => ({
     id: i, crop: null, progress: 0, ready: false, hasWeed: false,
-    mulched: false, lockedUntil: 0, pendingLockPlot: false, hardSoil: 0, frozen: false, dead: false,
+    mulched: false, soilBad: false, hardSoil: 0, frozen: false, dead: false,
     fertSpeed: 0, yieldMult: 1, isGold: false, bugDamage: false, stolen: false,
     fertilizers: []
   }));
@@ -2978,7 +2978,7 @@ function normalizePlotsArray(arr) {
     const clickablePlotMeshes = [];
 
     const soilNormalMat = new THREE.MeshStandardMaterial({ color: 0x795548, flatShading: true });
-    const soilLockedMat = new THREE.MeshStandardMaterial({ color: 0x4a3b52, flatShading: true });
+    const soilBadMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, flatShading: true });
     const soilHardMat = new THREE.MeshStandardMaterial({ color: 0x7f8c8d, flatShading: true });
     const soilMulchMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, flatShading: true });
     const lockedMat = new THREE.MeshStandardMaterial({ color: 0x95a5a6, flatShading: true, transparent: true, opacity: 0.55 });
@@ -3340,7 +3340,7 @@ function normalizePlotsArray(arr) {
 
       if (pData.hardSoil > 0) pObj.soilMesh.material = soilHardMat;
       else if (pData.mulched) pObj.soilMesh.material = soilMulchMat;
-      else if (pData.lockedUntil && Date.now() < pData.lockedUntil) pObj.soilMesh.material = soilLockedMat;
+      else if (pData.soilBad) pObj.soilMesh.material = soilBadMat;
       else if (sTier === 2) pObj.soilMesh.material = soilGoldMat;
       else if (sTier === 1) pObj.soilMesh.material = soilVolcanicMat;
       else pObj.soilMesh.material = soilNormalMat;
@@ -3386,7 +3386,7 @@ function normalizePlotsArray(arr) {
      for (let i = 0; i < farm.unlockedPlots; i++) {
      const pData = farm.plots[i] || {};
      const pObj = plotObjects[i];
-     if (!pObj || pData.hardSoil > 0 || pData.mulched || (pData.lockedUntil && Date.now() < pData.lockedUntil)) continue;
+     if (!pObj || pData.hardSoil > 0 || pData.mulched || pData.soilBad) continue;
      if (pData.soilTier === 2) pObj.soilMesh.material = soilGoldMat;
      else if (pData.soilTier === 1) pObj.soilMesh.material = soilVolcanicMat;
        }
@@ -3937,7 +3937,7 @@ function normalizePlotsArray(arr) {
           if (it.effectType === 'herbicide') {
             const roll = Math.random() * 100;
             if (roll < 10) p.dead = true;
-            else if (roll < 40) p.fertSpeed = (p.fertSpeed || 0) - 0.3;
+            else if (roll < 40) p.soilBad = true;
           } else if (it.effectType === 'weed_bug') {
             if (Math.random() * 100 < it.riskVal) p.bugDamage = true;
           }
@@ -4102,17 +4102,6 @@ function normalizePlotsArray(arr) {
       const p = state.plots[plotId];
       p.fertilizers = Array.isArray(p.fertilizers) ? p.fertilizers : [];
 
-      const p = state.plots[plotId];
-       p.fertilizers = Array.isArray(p.fertilizers) ? p.fertilizers : [];
-
-      if (p.lockedUntil && Date.now() < p.lockedUntil) {
-       const remainSec = Math.ceil((p.lockedUntil - Date.now()) / 1000);
-       const min = Math.floor(remainSec / 60);
-       const sec = remainSec % 60;
-       SFX.playError();
-       return showFloatingText(`☣️ ดินติดสารเคมี! ใช้งานได้อีก ${min} นาที ${sec} วินาที`, '#ff7675', sp.x, sp.y);
-       }
-
       if (p.hardSoil > 0) {
         p.hardSoil -= 1;
         SFX.playPop();
@@ -4203,9 +4192,9 @@ function normalizePlotsArray(arr) {
           if (!pay.ok) return;
           const def = getShopItem(p.crop) || { growSec: 8 };
           p.progress += def.growSec * 0.65;
-          p.pendingLockPlot = true;
+          p.soilBad = true;
           p.fertilizers.push({ id: itemId, type: it.effectType, name: it.name, icon: it.icon || '☣️' });
-          showFloatingText(`${pay.costText}☣️ ${it.name}! (หลังเก็บเกี่ยวพักดิน 10 นาที)`, '#ff9ff3', sp.x, sp.y);
+          showFloatingText(`${pay.costText}☣️ ${it.name}! (รอบหน้าดินเสื่อม)`, '#ff9ff3', sp.x, sp.y);
         } else if (it.effectType === 'revive') {
           if (!p.dead && !p.frozen) return showFloatingText('ต้นนี้ยังไม่ตายหรือแข็ง', '#ffeaa7', sp.x, sp.y);
           const pay = consumeOrBuyItem();
@@ -4215,7 +4204,7 @@ function normalizePlotsArray(arr) {
         } else if (it.effectType === 'compost') {
           const pay = consumeOrBuyItem();
           if (!pay.ok) return;
-          p.hardSoil = 0;
+          p.soilBad = false; p.hardSoil = 0;
           if (!p.fertilizers.some(f => f.id === itemId)) {
             p.fertilizers.push({ id: itemId, type: it.effectType, name: it.name, icon: it.icon || '🌱' });
           }
@@ -4285,7 +4274,7 @@ function normalizePlotsArray(arr) {
       }
 
       if (p.dead) {
-        p.crop = null; p.dead = false; p.progress = 0; p.ready = false; p.fertilizers = []; p.pendingLockPlot = false; p.fertSpeed = 0;
+        p.crop = null; p.dead = false; p.progress = 0; p.ready = false; p.fertilizers = [];
         closePlotInspector();
         SFX.playPop();
         showFloatingText('🧹 เคลียร์ต้นไม้ที่เหี่ยวตายแล้ว', '#ffffff', sp.x, sp.y);
@@ -4314,15 +4303,11 @@ function normalizePlotsArray(arr) {
         const baseXp = Math.max(10, Math.round((seed.growSec || 5) * 2.5));
         const xpGain = applyHouseXpBonus(baseXp);
 
-        const shouldLock = p.pendingLockPlot;
-          p.crop = null; p.progress = 0; p.ready = false; p.mulched = false; p.isGold = false; p.fertilizers = [];
-          p.pendingLockPlot = false;
-          p.lockedUntil = shouldLock ? (Date.now() + 10 * 60 * 1000) : 0;
-          p.fertSpeed = 0;
+        p.crop = null; p.progress = 0; p.ready = false; p.mulched = false; p.isGold = false; p.fertilizers = [];
         closePlotInspector();
         addPlayerXP(xpGain);
         SFX.playChime();
-        showFloatingText(shouldLock ? `+${qty} ${seed.icon} (+${xpGain} XP) ☣️ พักดิน 10 นาที` : `+${qty} ${seed.icon} (+${xpGain} XP)`, '#55efc4', sp.x, sp.y);
+        showFloatingText(`+${qty} ${seed.icon} (+${xpGain} XP)`, '#55efc4', sp.x, sp.y);
         syncPlotsVisual();
         updatePlotFertilizerVisuals();
         updateHUD();
@@ -4381,7 +4366,7 @@ function normalizePlotsArray(arr) {
     if (p.soilTier === 1) plotMult += 0.35;
     else if (p.soilTier === 2) plotMult += 0.70;
     if (p.hasWeed) plotMult *= 0.6;
-    if (p.fertSpeed) plotMult += p.fertSpeed;
+    if (p.soilBad) plotMult *= 0.7;
     plotMult = Math.max(0.1, plotMult);
 
     const pct = p.ready ? 100 : Math.min(99, Math.max(0, Math.round((p.progress / (seed.growSec || 8)) * 100)));
@@ -4398,7 +4383,7 @@ function normalizePlotsArray(arr) {
     if (p.hasWeed) statusTags.push('<span style="background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🌿 มีวัชพืช</span>');
     if (p.bugDamage) statusTags.push('<span style="background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🐛 มีแมลง</span>');
     if (p.frozen) statusTags.push('<span style="background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">❄️ โดนแช่แข็ง</span>');
-    if (p.pendingLockPlot) statusTags.push('<span style="background:#fae8ff;color:#a21caf;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">☣️ พักดิน 10 นาทีหลังเก็บเกี่ยว</span>');
+    if (p.soilBad) statusTags.push('<span style="background:#fae8ff;color:#a21caf;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🪨 ดินเสื่อมรอบหน้า</span>');
         const fertHtml = ferts.length > 0
           ? ferts.map(f => `<span style="display:inline-flex;align-items:center;gap:3px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600;">${f.icon || '🧪'} ${f.name}</span>`).join(' ')
           : '<span style="color:#95a5a6;font-size:11.5px;">ยังไม่ได้ใส่ปุ๋ย</span>';
@@ -5625,16 +5610,16 @@ function enterGame(res) {
           if (bp) { bp.bugDamage = false; syncPlotsVisual(); }
         }
         if (activePets.includes('turtle') && Math.random() < dt * 0.06 * getPetStats('turtle').powerMult) {
-          const tp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.frozen);
-          if (tp) { tp.frozen = false; syncPlotsVisual(); }
+          const tp = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.soilBad || p.frozen));
+          if (tp) { tp.soilBad = false; tp.frozen = false; syncPlotsVisual(); }
         }
         if (activePets.includes('phoenix') && Math.random() < dt * 0.08 * getPetStats('phoenix').powerMult) {
           const dp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && p.dead);
           if (dp) { dp.dead = false; syncPlotsVisual(); showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00'); }
         }
         if (activePets.includes('unicorn') && Math.random() < dt * 0.08 * getPetStats('unicorn').powerMult) {
-          const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen));
-          if (up) { up.hasWeed = false; up.bugDamage = false; up.frozen = false; syncPlotsVisual(); }
+          const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen || p.soilBad));
+          if (up) { up.hasWeed = false; up.bugDamage = false; up.frozen = false; up.soilBad = false; syncPlotsVisual(); }
         }
         if ((activePets.includes('bee') || activePets.includes('kitsune')) && Math.random() < dt * 0.025) {
           const gp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && !p.dead && !p.isGold);
@@ -5652,19 +5637,14 @@ function enterGame(res) {
         for (let i = 0; i < MAX_PLOTS; i++) {
           const p = state.plots[i], pObj = plotObjects[i];
           if (pObj.barGroup.visible) pObj.barGroup.lookAt(camera.position);
-          if (p.lockedUntil && Date.now() >= p.lockedUntil) {
-           p.lockedUntil = 0;
-            needsSync = true;
-            }
 
           if (p.crop && !p.ready && !p.dead && !p.frozen) {
             const def = getShopItem(p.crop) || { growSec: 8 };
             let plotMult = mult;
             if (p.soilTier === 1) plotMult += 0.35;
             else if (p.soilTier === 2) plotMult += 0.70;
-           if (p.hasWeed) plotMult *= 0.6;
-           if (p.fertSpeed) plotMult += p.fertSpeed;
-            plotMult = Math.max(0.1, plotMult);
+            if (p.hasWeed) plotMult *= 0.6;
+            if (p.soilBad) plotMult *= 0.7;
 
             p.progress += dt * plotMult;
             if (p.progress >= def.growSec) {
