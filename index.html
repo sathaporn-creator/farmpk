@@ -1232,6 +1232,82 @@
       margin-top: 4px;
     }
   </style>
+
+  <!-- ========================================================================= -->
+  <!-- AUTO FORMAT COINS: แสดงเครื่องหมาย , คั่นหลักพันให้ค่าเงินทั้งเกมอัตโนมัติ -->
+  <!-- ========================================================================= -->
+  <script>
+    (function () {
+      const INCLUDE_ATTR = /(coin|money|gold|balance|price|donate|wealth|reward|hud|stat)/i;
+      const EXCLUDE_ATTR = /(pin|pass|code|coupon|uid|userid|date|time|year|chat|msg)/i;
+      const COIN_TEXT = /(🪙|💰|เหรียญ|บริจาค|ราคา|ขายได้)/;
+      const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'CODE', 'PRE']);
+
+      function addCommas(str) {
+        return str.replace(/\b(\d{4,})\b/g, (m) => Number(m).toLocaleString('en-US'));
+      }
+
+      function hasCoinAncestor(el) {
+        let curr = el;
+        for (let i = 0; i < 4 && curr && curr !== document.body; i++) {
+          const sig = (curr.id || '') + ' ' + (typeof curr.className === 'string' ? curr.className : '');
+          if (EXCLUDE_ATTR.test(sig)) return false;
+          if (INCLUDE_ATTR.test(sig)) return true;
+          curr = curr.parentElement;
+        }
+        return false;
+      }
+
+      function formatNode(node) {
+        const parent = node.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName)) return;
+
+        const raw = node.nodeValue;
+        if (!raw || !/\d{4,}/.test(raw)) return;
+
+        const isPureNumber = /^\s*[+-]?\d{4,}\s*$/.test(raw);
+        const parentText = parent.textContent || '';
+
+        if ((isPureNumber && (hasCoinAncestor(parent) || COIN_TEXT.test(parentText))) || COIN_TEXT.test(raw)) {
+          const next = addCommas(raw);
+          if (next !== raw) node.nodeValue = next;
+        }
+      }
+
+      function scan(root) {
+        if (!root) return;
+        if (root.nodeType === Node.TEXT_NODE) {
+          formatNode(root);
+          return;
+        }
+        if (root.nodeType !== Node.ELEMENT_NODE || SKIP_TAGS.has(root.tagName)) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let n;
+        while ((n = walker.nextNode())) formatNode(n);
+      }
+
+      let busy = false;
+      const observer = new MutationObserver((mutations) => {
+        if (busy) return;
+        busy = true;
+        try {
+          for (const m of mutations) {
+            if (m.type === 'characterData') formatNode(m.target);
+            else if (m.type === 'childList') m.addedNodes.forEach(scan);
+          }
+        } finally {
+          busy = false;
+        }
+      });
+
+      window.addEventListener('DOMContentLoaded', () => {
+        scan(document.body);
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+    })();
+  </script>
+
+  
 </head>
 
 <body>
