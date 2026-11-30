@@ -5258,20 +5258,25 @@ function enterGame(res) {
         state.activeEffects.farmSignText = state.stats.farmSignText;
         setTimeout(() => scheduleAutoSave(true), 1200);
       } else if (!state.stats.farmSignText && state.activeEffects.farmSignText) {
-        }
-    // กู้คืนฉายาที่แสดง และ ฉายาที่ใช้ จากเซฟ (ทั้ง stats และ activeEffects)
-    if (state.activeEffects.displayTitle && !state.stats.displayTitle) {
-      state.stats.displayTitle = state.activeEffects.displayTitle;
+        state.stats.farmSignText = state.activeEffects.farmSignText;
+      }
+      // กู้คืนฉายาที่แสดง และ ฉายาที่ใช้ จากเซฟ (ทั้ง stats และ activeEffects)
+      if (state.activeEffects.displayTitle && !state.stats.displayTitle) {
+        state.stats.displayTitle = state.activeEffects.displayTitle;
+      } else if (state.stats.displayTitle && !state.activeEffects.displayTitle) {
+        state.activeEffects.displayTitle = state.stats.displayTitle;
+      }
+      if (state.activeEffects.activeStatTitle && !state.stats.activeStatTitle) {
+        state.stats.activeStatTitle = state.activeEffects.activeStatTitle;
+      } else if (state.stats.activeStatTitle && !state.activeEffects.activeStatTitle) {
+        state.activeEffects.activeStatTitle = state.stats.activeStatTitle;
+      }
+      if (typeof ensureTitlesSlotsInitialized === 'function') {
+        ensureTitlesSlotsInitialized();
+      }
+      if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = g.plots;
+        normalizePlotsArray(g.plots);
     }
-    if (state.activeEffects.activeStatTitle && !state.stats.activeStatTitle) {
-      state.stats.activeStatTitle = state.activeEffects.activeStatTitle;
-    }
-    if (typeof ensureTitlesSlotsInitialized === 'function') {
-      ensureTitlesSlotsInitialized();
-    }
-    if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = g.plots;
-      normalizePlotsArray(g.plots);
-  }
   applyIncomingChatAndPresence(res.chatMessages || [], res.onlineUsers || [], true);
 
   document.getElementById('auth-modal-backdrop').classList.remove('open');
@@ -6009,9 +6014,15 @@ function findTitleByNameOrId(val) {
 
 // เริ่มต้นค่า 2 ช่อง: ฉายาที่แสดง (displayTitle) และ ฉายาที่ใช้ (activeStatTitle)
 function ensureTitlesSlotsInitialized() {
-  const defaultTitle = TITLE_CATALOG[0].name;
-  const savedDisplay = (state.stats && state.stats.displayTitle) || '';
-  const savedStat = (state.stats && state.stats.activeStatTitle) || '';
+  if (!state || !state.user) return;
+  const defaultTitle = (typeof TITLE_CATALOG !== 'undefined' && TITLE_CATALOG[0])
+    ? TITLE_CATALOG[0].name
+    : '🌱 เกษตรกรมือใหม่';
+  const stats = (state.stats && typeof state.stats === 'object') ? state.stats : {};
+  const effects = (state.activeEffects && typeof state.activeEffects === 'object') ? state.activeEffects : {};
+
+  const savedDisplay = stats.displayTitle || effects.displayTitle || '';
+  const savedStat = stats.activeStatTitle || effects.activeStatTitle || '';
   const currentServerTitle = (state.user.activeTitle && state.user.activeTitle !== defaultTitle) ? state.user.activeTitle : '';
 
   const resolvedDisplay = savedDisplay || currentServerTitle || state.user.displayTitle || state.user.activeTitle || defaultTitle;
@@ -6020,6 +6031,10 @@ function ensureTitlesSlotsInitialized() {
   state.user.displayTitle = resolvedDisplay;
   state.user.activeStatTitle = resolvedStat;
   state.user.activeTitle = resolvedDisplay;
+}
+
+function ensureTitleSlotsInitialized() {
+  return ensureTitlesSlotsInitialized();
 }
 
 function getDisplayTitleText() {
