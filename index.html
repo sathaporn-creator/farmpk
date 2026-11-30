@@ -7176,8 +7176,13 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
     const totalSpeciesMax = (typeof FISH_CATALOG !== 'undefined' && Array.isArray(FISH_CATALOG)) ? FISH_CATALOG.length : 24;
 
     const myFish = (typeof getFishingState === 'function')
-      ? getFishingState()
-      : (typeof state !== 'undefined' && state.fishing ? state.fishing : {});
+    ? getFishingState()
+    : ((typeof state !== 'undefined' && state)
+        ? ((state.activeEffects && state.activeEffects.fishing)
+            || (state.gameData && state.gameData.activeEffects && state.gameData.activeEffects.fishing)
+            || state.fishing
+            || {})
+        : {});
     const mySpecies = Object.keys(myFish.encyclopedia || {}).length;
     const myCaught = Number(myFish.totalCaught || 0);
     const myLegend = Number(myFish.legendaryCaught || 0);
