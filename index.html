@@ -6435,6 +6435,269 @@ setInterval(() => {
   }
 }, 300);
 
+    
+// ============================================================================
+// 🔒 1. LOCK 3D CAMERA ROTATION WHEN MODALS ARE OPEN (แก้เกาะหมุนตามเมาส์)
+// ============================================================================
+(function initModalCameraLock() {
+  function isAnyOverlayModalOpen() {
+    const fishOpen = document.getElementById('fishing-modal-backdrop')?.classList.contains('open');
+    const signOpen = document.getElementById('signboard-modal-backdrop')?.classList.contains('open');
+    const adminOpen = document.getElementById('admin-modal-backdrop')?.classList.contains('open');
+    const otherOpen = !!document.querySelector('.modal-backdrop.open, .auth-modal-backdrop.open');
+    return !!(fishOpen || signOpen || adminOpen || otherOpen);
+  }
+
+  function releaseCameraDragState() {
+    if (typeof controls !== 'undefined' && controls) {
+      controls.enabled = false;
+    }
+    const targets = [window, document];
+    if (typeof renderer !== 'undefined' && renderer.domElement) targets.push(renderer.domElement);
+    targets.forEach(t => {
+      try {
+        t.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        if (typeof PointerEvent !== 'undefined') {
+          t.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        }
+      } catch (_) {}
+    });
+  }
+
+  // บล็อกการขยับเมาส์/ล้อเลื่อนที่ทะลุจากหน้าต่าง Modal ไปหมุนฉากหลัง
+  ['pointermove', 'mousemove', 'touchmove', 'wheel'].forEach(evt => {
+    document.addEventListener(evt, e => {
+      if (!isAnyOverlayModalOpen()) return;
+      if (e.target && e.target.closest && e.target.closest('#fishing-modal-backdrop, #signboard-modal-backdrop, #admin-modal-backdrop, .modal-backdrop.open')) {
+        e.stopPropagation();
+      }
+    }, false);
+  });
+
+  // บล็อกการหมุนบนตัว Canvas 3D โดยตรงระหว่างเปิด Modal
+  if (typeof renderer !== 'undefined' && renderer.domElement) {
+    ['pointerdown', 'pointermove', 'mousemove', 'wheel', 'touchmove'].forEach(evt => {
+      renderer.domElement.addEventListener(evt, e => {
+        if (!e.isTrusted) return;
+        if (isAnyOverlayModalOpen()) {
+          e.stopImmediatePropagation();
+        }
+      }, { capture: true, passive: false });
+    });
+  }
+
+  let wasOpen = false;
+  setInterval(() => {
+    const nowOpen = isAnyOverlayModalOpen();
+    if (nowOpen && !wasOpen) {
+      releaseCameraDragState();
+    } else if (!nowOpen && wasOpen) {
+      if (typeof controls !== 'undefined' && controls) controls.enabled = true;
+    }
+    wasOpen = nowOpen;
+  }, 120);
+})();
+
+// ============================================================================
+// ⚙️ 2. ADMIN FISHING PRICE CONFIG (แอดมินตั้งราคาปลาและอุปกรณ์ตกปลาได้)
+// ============================================================================
+(function initAdminFishingPriceSystem() {
+  const CONFIG_ID = 'fishing_price_config';
+  const STORAGE_KEY = 'pk_farm3d_fishing_prices_v1';
+
+  const DEFAULT_PRICES = {
+    fish: {
+      fish_minnow: 45, fish_tilapia: 75, fish_catfish: 110,
+      fish_koi: 280, fish_salmon: 420, fish_eel: 560,
+      fish_octopus: 1350, fish_stingray: 1950,
+      fish_dragon: 5500, fish_whale: 8800
+    },
+    rods: { rod_bamboo: 0, rod_steel: 1800, rod_carbon: 9500, rod_golden: 38000 },
+    lines: { line_nylon: 0, line_braid: 1500, line_fluoro: 7500, line_celestial: 32000 },
+    baits: { bait_worm: 120, bait_shrimp: 550, bait_glow: 2200, bait_divine: 7500 },
+    traps: { 1: 2500, 2: 11000, 3: 32000 }
+  };
+
+  const LABELS = {
+    fish: [
+      ['fish_minnow', '🐟 ปลาซิวเงิน (Common)'],
+      ['fish_tilapia', '🐠 ปลานิลทอง (Common)'],
+      ['fish_catfish', '🐡 ปลาดุกยักษ์ (Common)'],
+      ['fish_koi', '🎏 ปลาคาร์ปจักรพรรดิ (Rare)'],
+      ['fish_salmon', '🍣 ปลาแซลมอนสีชาด (Rare)'],
+      ['fish_eel', '⚡ ปลาไหลสายฟ้า (Rare)'],
+      ['fish_octopus', '🐙 หมึกยักษ์น้ำลึก (Epic)'],
+      ['fish_stingray', '🛸 ปลากระเบนแสงจันทร์ (Epic)'],
+      ['fish_dragon', '🐉 ปลามังกรทองคำ (Legendary)'],
+      ['fish_whale', '🐳 วาฬจิ๋วแห่งเมฆา (Legendary)']
+    ],
+    rods: [
+      ['rod_bamboo', '🎋 รอกไม้ไผ่ (Tier 1)'],
+      ['rod_steel', '⚙️ รอกเหล็กกล้า (Tier 2)'],
+      ['rod_carbon', '💠 รอกคาร์บอนโปร (Tier 3)'],
+      ['rod_golden', '👑 รอกจักรกลทองคำ (Tier 4)']
+    ],
+    lines: [
+      ['line_nylon', '🧵 เอ็นไนลอนพื้นฐาน (Tier 1)'],
+      ['line_braid', '🪢 เอ็นถักเหนียวพิเศษ (Tier 2)'],
+      ['line_fluoro', '✨ เอ็นฟลูออโรคาร์บอน (Tier 3)'],
+      ['line_celestial', '🌟 เอ็นไหมสวรรค์ (Tier 4)']
+    ],
+    baits: [
+      ['bait_worm', '🪱 ไส้เดือนดิน (แพ็ก 5 ชิ้น)'],
+      ['bait_shrimp', '🦐 กุ้งฝอยสด (แพ็ก 5 ชิ้น)'],
+      ['bait_glow', '🔮 เหยื่อเรืองแสง (แพ็ก 5 ชิ้น)'],
+      ['bait_divine', '💎 เหยื่อวิเศษแห่งบ่อน้ำ (แพ็ก 5 ชิ้น)']
+    ],
+    traps: [
+      ['1', '🧺 ลอบดักปลา Lv.1'],
+      ['2', '🧺 ลอบดักปลา Lv.2'],
+      ['3', '🧺 ลอบดักปลา Lv.3']
+    ]
+  };
+
+  window.getActiveFishingPriceConfig = function () {
+    let cfg = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+    try {
+      const localRaw = localStorage.getItem(STORAGE_KEY);
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        Object.keys(DEFAULT_PRICES).forEach(sec => {
+          if (parsed[sec]) Object.assign(cfg[sec], parsed[sec]);
+        });
+      }
+    } catch (_) {}
+
+    if (typeof state !== 'undefined' && Array.isArray(state.shopItems)) {
+      const serverCfgItem = state.shopItems.find(x => x && x.id === CONFIG_ID);
+      if (serverCfgItem && serverCfgItem.desc) {
+        try {
+          const parsed = JSON.parse(serverCfgItem.desc);
+          Object.keys(DEFAULT_PRICES).forEach(sec => {
+            if (parsed[sec]) Object.assign(cfg[sec], parsed[sec]);
+          });
+        } catch (_) {}
+      }
+    }
+    return cfg;
+  };
+
+  // ซ่อนรายการตั้งค่าระบบออกจากตารางสินค้าปกติในหน้า Admin
+  if (typeof renderAdminShopTable === 'function') {
+    const _origRenderAdminShop = renderAdminShopTable;
+    window.renderAdminShopTable = function () {
+      if (Array.isArray(state.adminShopCache)) {
+        state.adminShopCache = state.adminShopCache.filter(x => x.id !== CONFIG_ID);
+      }
+      return _origRenderAdminShop.apply(this, arguments);
+    };
+  }
+
+  // แทรกปุ่ม "⚙️ ตั้งราคา" ให้แอดมินในหน้าต่างบ่อตกปลา
+  setInterval(() => {
+    if (typeof state === 'undefined' || state.role !== 'ADMIN') return;
+    const header = document.querySelector('#fishing-modal-card .fish-modal-header');
+    if (!header || document.getElementById('btn-admin-fish-price')) return;
+    const closeBtn = header.querySelector('button');
+    if (!closeBtn) return;
+
+    const btnWrap = document.createElement('div');
+    btnWrap.style.cssText = 'display:flex;gap:6px;align-items:center;';
+    const adminBtn = document.createElement('button');
+    adminBtn.id = 'btn-admin-fish-price';
+    adminBtn.className = 'fish-btn';
+    adminBtn.style.cssText = 'background:#fbbf24;color:#78350f;padding:5px 10px;font-size:12px;';
+    adminBtn.textContent = '⚙️ ตั้งราคา';
+    adminBtn.onclick = openAdminFishingPriceModal;
+
+    closeBtn.parentNode.insertBefore(btnWrap, closeBtn);
+    btnWrap.appendChild(adminBtn);
+    btnWrap.appendChild(closeBtn);
+  }, 400);
+
+  window.openAdminFishingPriceModal = function () {
+    const card = document.getElementById('fishing-modal-card');
+    if (!card) return;
+    const cfg = window.getActiveFishingPriceConfig();
+
+    const buildInputs = (sectionKey, list) => list.map(([key, label]) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:5px;">
+        <span style="font-size:12px;font-weight:700;">${label}</span>
+        <input type="number" min="0" data-fcfg-sec="${sectionKey}" data-fcfg-key="${key}" value="${Number(cfg[sectionKey][key]) || 0}"
+          style="width:92px;padding:4px 6px;border:1.5px solid #94a3b8;border-radius:6px;font-weight:800;text-align:right;color:#0f172a;">
+      </div>
+    `).join('');
+
+    card.innerHTML = `
+      <div class="fish-modal-header" style="background:linear-gradient(135deg,#b45309,#d97706);">
+        <div style="font-size:15px;font-weight:800;">⚙️ ตั้งค่าราคาปลา & อุปกรณ์ตกปลา (Admin)</div>
+        <button class="fish-btn" style="background:rgba(255,255,255,0.2);color:#fff;padding:4px 10px;" onclick="openFishingModal('pond')">กลับ</button>
+      </div>
+      <div class="fish-modal-body">
+        <div style="font-size:11.5px;color:#475569;margin-bottom:10px;">
+          💡 แก้ไขตัวเลขแล้วกด <b>บันทึกราคาทั้งหมด</b> ด้านล่าง ราคาใหม่จะอัปเดตไปหาผู้เล่นทุกคนในเกม
+        </div>
+        <div style="font-size:13px;font-weight:800;margin:8px 0 5px;color:#0369a1;">🐟 ราคาขายปลาพื้นฐาน (ไซส์จักรพรรดิได้ x2)</div>
+        ${buildInputs('fish', LABELS.fish)}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 5px;color:#0369a1;">🎣 ราคาซื้อรอกตกปลา</div>
+        ${buildInputs('rods', LABELS.rods)}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 5px;color:#0369a1;">🧵 ราคาซื้อสายเอ็น</div>
+        ${buildInputs('lines', LABELS.lines)}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 5px;color:#0369a1;">🪱 ราคาซื้อเหยื่อตกปลา</div>
+        ${buildInputs('baits', LABELS.baits)}
+        <div style="font-size:13px;font-weight:800;margin:10px 0 5px;color:#0369a1;">🧺 ราคาอัปเกรดลอบดักปลา</div>
+        ${buildInputs('traps', LABELS.traps)}
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button id="btn-reset-fcfg" class="fish-btn" style="flex:1;background:#e2e8f0;color:#334155;">🔄 คืนค่าเริ่มต้น</button>
+          <button id="btn-save-fcfg" class="fish-btn fish-btn-green" style="flex:2;">💾 บันทึกราคาทั้งหมด</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-reset-fcfg').onclick = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRICES));
+      openAdminFishingPriceModal();
+      if (typeof showFloatingText === 'function') showFloatingText('🔄 รีเซ็ตตัวเลขเป็นค่าเริ่มต้นแล้ว (กดบันทึกเพื่อยืนยัน)', '#38bdf8');
+    };
+
+    document.getElementById('btn-save-fcfg').onclick = () => {
+      const nextCfg = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+      card.querySelectorAll('[data-fcfg-sec]').forEach(inp => {
+        const sec = inp.dataset.fcfgSec;
+        const key = inp.dataset.fcfgKey;
+        nextCfg[sec][key] = Math.max(0, Math.floor(Number(inp.value) || 0));
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCfg));
+      const itemPayload = {
+        id: CONFIG_ID,
+        category: 'fishing_config',
+        name: 'ตั้งค่าราคาตกปลา',
+        icon: '🎣',
+        buyPrice: 0,
+        sellPrice: 0,
+        growSec: 0,
+        minLevel: 1,
+        desc: JSON.stringify(nextCfg)
+      };
+
+      if (Array.isArray(state.shopItems)) {
+        const idx = state.shopItems.findIndex(x => x && x.id === CONFIG_ID);
+        if (idx >= 0) state.shopItems[idx] = itemPayload;
+        else state.shopItems.push(itemPayload);
+      }
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        const runner = google.script.run.withSuccessHandler(() => {
+          if (typeof showFloatingText === 'function') showFloatingText('✅ บันทึกราคาตกปลาลงฐานข้อมูลเรียบร้อย!', '#34d399');
+        });
+        const fn = runner.adminSaveShopItem || runner.adminAddShopItem || runner.adminUpdateShopItem;
+        if (typeof fn === 'function') fn.call(runner, state.token, itemPayload);
+      }
+      openFishingModal('shop');
+    };
+  };
+})();
   </script>
 
   <!-- =========================================================================
