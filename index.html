@@ -4934,7 +4934,7 @@ function normalizePlotsArray(arr) {
         state.leaderboardCache = list || [];
         const myIdx = state.leaderboardCache.findIndex(x => x.userId === state.user.userId);
         document.getElementById('my-rank-banner').textContent = myIdx >= 0
-          ? `🏅 อันดับของคุณ: ที่ ${myIdx + 1} จาก ${state.leaderboardCache.length} คน (Lv.${state.level} | ${state.coins} 🪙)`
+          ? `🏅 อันดับของคุณ: ที่ ${myIdx + 1} จาก ${state.leaderboardCache.length} คน (Lv.${state.level} | ${(Number(state.coins) || 0).toLocaleString()} 🪙)`
           : `🏅 คุณกำลังเล่นในโหมดผู้ดูแลระบบ`;
         renderLeaderboardRows(state.leaderboardCache);
       }).getLeaderboardTop100();
@@ -4955,7 +4955,7 @@ function normalizePlotsArray(arr) {
             <strong>${escapeHtml(r.displayName)}</strong> <span class="title-badge">${r.activeTitle}</span>
           </td>
           <td><span class="level-box">Lv.${r.level || 1}</span></td>
-          <td><strong>${r.coins}</strong> 🪙</td>
+          <td><strong>${(Number(r.coins) || 0).toLocaleString()}</strong> 🪙</td>
           <td>${r.userId !== state.user.userId ? `<button class="btn btn-social" style="padding:3px 9px; font-size:11.5px;" onclick="visitFriend('${r.userId}')">เยี่ยมชม</button>` : 'คุณ'}</td>
         </tr>
       `).join('') || '<tr><td colspan="5" style="text-align:center;">ไม่พบข้อมูล</td></tr>';
