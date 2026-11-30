@@ -4102,9 +4102,7 @@ function normalizePlotsArray(arr) {
       const p = state.plots[plotId];
       p.fertilizers = Array.isArray(p.fertilizers) ? p.fertilizers : [];
 
-      const p = state.plots[plotId];
-       p.fertilizers = Array.isArray(p.fertilizers) ? p.fertilizers : [];
-
+      
       if (p.lockedUntil && Date.now() < p.lockedUntil) {
        const remainSec = Math.ceil((p.lockedUntil - Date.now()) / 1000);
        const min = Math.floor(remainSec / 60);
