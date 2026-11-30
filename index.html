@@ -7452,16 +7452,15 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
     const totalSpeciesMax = (typeof FISH_CATALOG !== 'undefined' && Array.isArray(FISH_CATALOG)) ? FISH_CATALOG.length : 24;
 
     const myFish = (typeof getFishingState === 'function')
-    ? getFishingState()
-    : ((typeof state !== 'undefined' && state)
-        ? ((state.activeEffects && state.activeEffects.fishing)
-            || (state.gameData && state.gameData.activeEffects && state.gameData.activeEffects.fishing)
-            || state.fishing
-            || {})
-        : {});
+      ? getFishingState()
+      : ((typeof state !== 'undefined' && state)
+          ? ((state.activeEffects && state.activeEffects.fishing)
+              || (state.gameData && state.gameData.activeEffects && state.gameData.activeEffects.fishing)
+              || state.fishing
+              || {})
+          : {});
     const mySpecies = Object.keys(myFish.encyclopedia || {}).length;
     const myCaught = Number(myFish.totalCaught || 0);
-    const myLegend = Number(myFish.legendaryCaught || 0);
 
     if (myStatEl) {
       myStatEl.textContent = `${mySpecies}/${totalSpeciesMax} ชนิด (${myCaught.toLocaleString()} ตัว)`;
@@ -7478,12 +7477,13 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
       const totalCaught = Number(fishObj.totalCaught || 0);
       const legendaryCaught = Number(fishObj.legendaryCaught || 0);
       if (speciesCount <= 0 && totalCaught <= 0) return;
-      const key = String(id || name || '').toLowerCase();
+
+      const key = String(id || name || '').trim().toLowerCase();
       if (!key) return;
       const prev = playerMap.get(key);
       if (!prev || speciesCount > prev.speciesCount || totalCaught > prev.totalCaught) {
         playerMap.set(key, {
-          name: name || id,
+          name: String(name || id).trim(),
           speciesCount,
           totalCaught,
           legendaryCaught
@@ -7491,57 +7491,55 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
       }
     };
 
-    // 1. ดึงจากข้อมูลเซิร์ฟเวอร์ (ถ้ามี)
+    // 1. ดึงจากข้อมูลเซิร์ฟเวอร์
     if (typeof state !== 'undefined' && Array.isArray(state.hallOfFameFishingTop3)) {
-      state.hallOfFameFishingTop3.forEach(p => addEntry(p.username || p.name, p.displayName || p.name || p.username, p));
+      state.hallOfFameFishingTop3.forEach(p => {
+        addEntry(p.userId || p.username || p.id || p.name, p.displayName || p.name || p.username, p);
+      });
     }
 
-// 1. ดึงจากข้อมูลเซิร์ฟเวอร์ (ถ้ามี)
-      if (typeof state !== 'undefined' && Array.isArray(state.hallOfFameFishingTop3)) {
-        state.hallOfFameFishingTop3.forEach(p => addEntry(p.username || p.name, p.displayName || p.name || p.username, p));
-      }
-
-      // 2. ดึงจากรายชื่อเพื่อน/อันดับที่โหลดไว้ในเกม
-      if (typeof state !== 'undefined') {
-        const pools = [state.friends, state.top100, state.top100List, state.leaderboard];
-        pools.forEach(arr => {
-          if (!Array.isArray(arr)) return;
-          arr.forEach(u => {
-            const fData = (u.activeEffects && u.activeEffects.fishing)
-              || (u.gameData && u.gameData.activeEffects && u.gameData.activeEffects.fishing)
-              || (u.saveData && u.saveData.activeEffects && u.saveData.activeEffects.fishing)
-              || (u.farmData && u.farmData.activeEffects && u.farmData.activeEffects.fishing)
-              || u.fishing
-              || (u.saveData && u.saveData.fishing)
-              || (u.farmData && u.farmData.fishing);
-            addEntry(u.username || u.id || u.name, u.displayName || u.name || u.username, fData);
-          });
+    // 2. ดึงจากรายชื่อเพื่อน/อันดับที่โหลดไว้ในเกม
+    if (typeof state !== 'undefined') {
+      const pools = [state.friends, state.top100, state.top100List, state.leaderboard];
+      pools.forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(u => {
+          const fData = (u.activeEffects && u.activeEffects.fishing)
+            || (u.gameData && u.gameData.activeEffects && u.gameData.activeEffects.fishing)
+            || (u.saveData && u.saveData.activeEffects && u.saveData.activeEffects.fishing)
+            || (u.farmData && u.farmData.activeEffects && u.farmData.activeEffects.fishing)
+            || u.fishing
+            || (u.saveData && u.saveData.fishing)
+            || (u.farmData && u.farmData.fishing);
+          addEntry(u.userId || u.username || u.id || u.name, u.displayName || u.name || u.username, fData);
         });
-
-        // 3. รวมสถิติของผู้เล่นปัจจุบัน (ใช้ชื่อเดียวกับไอดี ไม่สร้างแถว "คุณ" ซ้ำ)
-        const myId = state.username || state.id || 'me';
-        const myName = state.displayName || state.name || state.username || 'ผู้เล่น';
-        addEntry(myId, myName, myFish);
-      }
-
-      // กรองชื่อซ้ำแบบไม่สนตัวพิมพ์เล็ก-ใหญ่และช่องว่างหัวท้าย โดยเก็บค่าที่สูงสุดไว้
-      const dedupByName = new Map();
-      Array.from(playerMap.values()).forEach(entry => {
-        const nameKey = String(entry.name || '').trim().toLowerCase();
-        if (!nameKey) return;
-        const existing = dedupByName.get(nameKey);
-        if (
-          !existing ||
-          entry.speciesCount > existing.speciesCount ||
-          (entry.speciesCount === existing.speciesCount && entry.totalCaught > existing.totalCaught)
-        ) {
-          dedupByName.set(nameKey, entry);
-        }
       });
 
-      const ranked = Array.from(dedupByName.values())
-        .sort((a, b) => (b.speciesCount - a.speciesCount) || (b.legendaryCaught - a.legendaryCaught) || (b.totalCaught - a.totalCaught))
-        .slice(0, 3);
+      // 3. รวมสถิติล่าสุดของผู้เล่นปัจจุบันจาก state.user (ไม่สร้างชื่อ "ผู้เล่น" ซ้ำ)
+      const curUser = state.user || {};
+      const myId = curUser.userId || curUser.username || curUser.id || state.username || state.id || 'me';
+      const myName = curUser.displayName || curUser.username || state.displayName || state.name || state.username || 'ผู้เล่น';
+      addEntry(myId, myName, myFish);
+    }
+
+    // กรองชื่อซ้ำแบบไม่สนตัวพิมพ์เล็ก-ใหญ่และช่องว่างหัวท้าย โดยเก็บค่าที่สูงสุดไว้
+    const dedupByName = new Map();
+    Array.from(playerMap.values()).forEach(entry => {
+      const nameKey = String(entry.name || '').trim().toLowerCase();
+      if (!nameKey) return;
+      const existing = dedupByName.get(nameKey);
+      if (
+        !existing ||
+        entry.speciesCount > existing.speciesCount ||
+        (entry.speciesCount === existing.speciesCount && entry.totalCaught > existing.totalCaught)
+      ) {
+        dedupByName.set(nameKey, entry);
+      }
+    });
+
+    const ranked = Array.from(dedupByName.values())
+      .sort((a, b) => (b.speciesCount - a.speciesCount) || (b.legendaryCaught - a.legendaryCaught) || (b.totalCaught - a.totalCaught))
+      .slice(0, 3);
 
     if (ranked.length === 0) {
       container.innerHTML = '<div style="opacity:0.75;font-size:12px;">ยังไม่มีสถิติตกปลา — แวะไปเหวี่ยงเบ็ดที่บ่อน้ำเลย!</div>';
