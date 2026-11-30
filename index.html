@@ -7385,12 +7385,7 @@ const FISH_CATALOG = [
     { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: `สะสมสมุดภาพปลาครบ ${FISH_CATALOG.length}/${FISH_CATALOG.length} ชนิด`, check: f => Object.keys(f.encyclopedia || {}).length >= FISH_CATALOG.length, progress: f => `${Object.keys(f.encyclopedia || {}).length}/${FISH_CATALOG.length}` }
   ];
 
-  const ENCYCLOPEDIA_MILESTONES = [
-    { count: 3, rewardCoins: 1000, label: 'สะสมครบ 3 สายพันธุ์' },
-    { count: 6, rewardCoins: 5000, label: 'สะสมครบ 6 สายพันธุ์' },
-    { count: 10, rewardCoins: 25000, label: 'สะสมครบทั้ง 10 สายพันธุ์!' }
-  ];
-
+ 
   const FISHING_TITLES_META = [
     { id: 'angler_rookie', name: '🎣 นักตกปลามือสมัครเล่น', reqLabel: 'ตกปลาครบ 10 ตัว', check: f => (f.totalCaught || 0) >= 10, progress: f => `${Math.min(10, f.totalCaught || 0)}/10` },
     { id: 'pet_fish_chef', name: '🐟 เชฟประจำคอกสัตว์', reqLabel: 'ป้อนปลาให้สัตว์เลี้ยงครบ 20 ตัว', check: f => (f.totalFed || 0) >= 20, progress: f => `${Math.min(20, f.totalFed || 0)}/20` },
