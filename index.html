@@ -6505,12 +6505,12 @@ setInterval(() => {
   const CONFIG_ID = 'fishing_price_config';
   const STORAGE_KEY = 'pk_farm3d_fishing_prices_v1';
 
-  const DEFAULT_PRICES = {
+const DEFAULT_PRICES = {
     fish: {
-      fish_minnow: 45, fish_tilapia: 75, fish_catfish: 110,
-      fish_koi: 280, fish_salmon: 420, fish_eel: 560,
-      fish_octopus: 1350, fish_stingray: 1950,
-      fish_dragon: 5500, fish_whale: 8800
+      fish_minnow: 45, fish_tilapia: 75, fish_gourami: 90, fish_catfish: 110, fish_snakehead: 140, fish_crab: 165,
+      fish_koi: 280, fish_puffer: 340, fish_salmon: 420, fish_seahorse: 490, fish_eel: 560, fish_lobster: 680,
+      fish_tuna: 1100, fish_octopus: 1350, fish_swordfish: 1650, fish_stingray: 1950, fish_angler: 2350, fish_shark: 2800,
+      fish_arowana: 4500, fish_dragon: 5500, fish_phoenix_koi: 6800, fish_kraken: 7900, fish_whale: 8800, fish_leviathan: 12500
     },
     rods: { rod_bamboo: 0, rod_steel: 1800, rod_carbon: 9500, rod_golden: 38000 },
     lines: { line_nylon: 0, line_braid: 1500, line_fluoro: 7500, line_celestial: 32000 },
@@ -6522,14 +6522,28 @@ setInterval(() => {
     fish: [
       ['fish_minnow', '🐟 ปลาซิวเงิน (Common)'],
       ['fish_tilapia', '🐠 ปลานิลทอง (Common)'],
+      ['fish_gourami', '🍃 ปลาสลิดใบไม้ (Common)'],
       ['fish_catfish', '🐡 ปลาดุกยักษ์ (Common)'],
+      ['fish_snakehead', '🐍 ปลาช่อนนา (Common)'],
+      ['fish_crab', '🦀 ปูม้าก้ามฟ้า (Common)'],
       ['fish_koi', '🎏 ปลาคาร์ปจักรพรรดิ (Rare)'],
+      ['fish_puffer', '🐡 ปลาปักเป้าหนามทอง (Rare)'],
       ['fish_salmon', '🍣 ปลาแซลมอนสีชาด (Rare)'],
+      ['fish_seahorse', '🐴 ม้าน้ำมงกุฎ (Rare)'],
       ['fish_eel', '⚡ ปลาไหลสายฟ้า (Rare)'],
+      ['fish_lobster', '🦞 กุ้งมังกรเจ็ดสี (Rare)'],
+      ['fish_tuna', '🐟 ปลาทูน่าครีบน้ำเงิน (Epic)'],
       ['fish_octopus', '🐙 หมึกยักษ์น้ำลึก (Epic)'],
+      ['fish_swordfish', '🗡️ ปลากระโทงแทงดาบ (Epic)'],
       ['fish_stingray', '🛸 ปลากระเบนแสงจันทร์ (Epic)'],
+      ['fish_angler', '🏮 ปลาแองเกลอร์โคมวิญญาณ (Epic)'],
+      ['fish_shark', '🦈 ฉลามเสือดาวแห่งเกาะ (Epic)'],
+      ['fish_arowana', '✨ ปลามังกรเงินโบราณ (Legendary)'],
       ['fish_dragon', '🐉 ปลามังกรทองคำ (Legendary)'],
-      ['fish_whale', '🐳 วาฬจิ๋วแห่งเมฆา (Legendary)']
+      ['fish_phoenix_koi', '🔥 ปลาคาร์ปเพลิงฟีนิกซ์ (Legendary)'],
+      ['fish_kraken', '🦑 ลูกคราเคนแห่งห้วงลึก (Legendary)'],
+      ['fish_whale', '🐳 วาฬจิ๋วแห่งเมฆา (Legendary)'],
+      ['fish_leviathan', '🌊 เลวีอาธานผู้พิทักษ์เกาะ (Legendary)']
     ],
     rods: [
       ['rod_bamboo', '🎋 รอกไม้ไผ่ (Tier 1)'],
@@ -6558,6 +6572,21 @@ setInterval(() => {
 
   window.getActiveFishingPriceConfig = function () {
     let cfg = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+    // 1. ดึงจากฐานข้อมูลกลาง (state.shopItems) เป็นหลัก
+    if (typeof state !== 'undefined' && Array.isArray(state.shopItems)) {
+      const serverCfgItem = state.shopItems.find(x => x && x.id === CONFIG_ID);
+      if (serverCfgItem && serverCfgItem.desc) {
+        try {
+          const parsed = JSON.parse(serverCfgItem.desc);
+          Object.keys(DEFAULT_PRICES).forEach(sec => {
+            if (parsed[sec]) Object.assign(cfg[sec], parsed[sec]);
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+          return cfg;
+        } catch (_) {}
+      }
+    }
+    // 2. สำรองจาก localStorage กรณียังโหลดไม่เสร็จ
     try {
       const localRaw = localStorage.getItem(STORAGE_KEY);
       if (localRaw) {
@@ -6567,27 +6596,33 @@ setInterval(() => {
         });
       }
     } catch (_) {}
-
-    if (typeof state !== 'undefined' && Array.isArray(state.shopItems)) {
-      const serverCfgItem = state.shopItems.find(x => x && x.id === CONFIG_ID);
-      if (serverCfgItem && serverCfgItem.desc) {
-        try {
-          const parsed = JSON.parse(serverCfgItem.desc);
-          Object.keys(DEFAULT_PRICES).forEach(sec => {
-            if (parsed[sec]) Object.assign(cfg[sec], parsed[sec]);
-          });
-        } catch (_) {}
-      }
-    }
     return cfg;
   };
+
+  window.syncFishingCatalogPrices = function (fishCat, rodCat, lineCat, baitCat, trapCat) {
+    const pCfg = window.getActiveFishingPriceConfig();
+    if (Array.isArray(fishCat)) fishCat.forEach(x => { if (pCfg.fish[x.id] !== undefined) x.basePrice = Number(pCfg.fish[x.id]); });
+    if (Array.isArray(rodCat)) rodCat.forEach(x => { if (pCfg.rods[x.id] !== undefined) x.price = Number(pCfg.rods[x.id]); });
+    if (Array.isArray(lineCat)) lineCat.forEach(x => { if (pCfg.lines[x.id] !== undefined) x.price = Number(pCfg.lines[x.id]); });
+    if (Array.isArray(baitCat)) baitCat.forEach(x => { if (pCfg.baits[x.id] !== undefined) x.price = Number(pCfg.baits[x.id]); });
+    if (Array.isArray(trapCat)) trapCat.forEach(x => { if (pCfg.traps[x.level] !== undefined) x.price = Number(pCfg.traps[x.level]); });
+  };
+
+  // ซิงก์ราคาทันทีที่ข้อมูลร้านค้าจากเซิร์ฟเวอร์โหลดเข้าเกม
+  if (typeof renderShopDock === 'function') {
+    const _origRenderShopDock = renderShopDock;
+    window.renderShopDock = function () {
+      window.getActiveFishingPriceConfig();
+      return _origRenderShopDock.apply(this, arguments);
+    };
+  }
 
   // ซ่อนรายการตั้งค่าระบบออกจากตารางสินค้าปกติในหน้า Admin
   if (typeof renderAdminShopTable === 'function') {
     const _origRenderAdminShop = renderAdminShopTable;
     window.renderAdminShopTable = function () {
       if (Array.isArray(state.adminShopCache)) {
-        state.adminShopCache = state.adminShopCache.filter(x => x.id !== CONFIG_ID);
+        state.adminShopCache = state.adminShopCache.filter(x => x && x.id !== CONFIG_ID);
       }
       return _origRenderAdminShop.apply(this, arguments);
     };
@@ -6635,7 +6670,7 @@ setInterval(() => {
       </div>
       <div class="fish-modal-body">
         <div style="font-size:11.5px;color:#475569;margin-bottom:10px;">
-          💡 แก้ไขตัวเลขแล้วกด <b>บันทึกราคาทั้งหมด</b> ด้านล่าง ราคาใหม่จะอัปเดตไปหาผู้เล่นทุกคนในเกม
+          💡 แก้ไขตัวเลขแล้วกด <b>บันทึกราคาทั้งหมด</b> ด้านล่าง ราคาใหม่จะถูกบันทึกลงฐานข้อมูลและอัปเดตไปหาผู้เล่นทุกคน
         </div>
         <div style="font-size:13px;font-weight:800;margin:8px 0 5px;color:#0369a1;">🐟 ราคาขายปลาพื้นฐาน (ไซส์จักรพรรดิได้ x2)</div>
         ${buildInputs('fish', LABELS.fish)}
@@ -6655,9 +6690,12 @@ setInterval(() => {
     `;
 
     document.getElementById('btn-reset-fcfg').onclick = () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRICES));
-      openAdminFishingPriceModal();
-      if (typeof showFloatingText === 'function') showFloatingText('🔄 รีเซ็ตตัวเลขเป็นค่าเริ่มต้นแล้ว (กดบันทึกเพื่อยืนยัน)', '#38bdf8');
+      card.querySelectorAll('[data-fcfg-sec]').forEach(inp => {
+        const sec = inp.dataset.fcfgSec;
+        const key = inp.dataset.fcfgKey;
+        inp.value = DEFAULT_PRICES[sec][key];
+      });
+      if (typeof showFloatingText === 'function') showFloatingText('🔄 คืนค่าเริ่มต้นในช่องกรอกแล้ว (กดบันทึกเพื่อยืนยัน)', '#38bdf8');
     };
 
     document.getElementById('btn-save-fcfg').onclick = () => {
@@ -6678,6 +6716,11 @@ setInterval(() => {
         sellPrice: 0,
         growSec: 0,
         minLevel: 1,
+        effectType: 'custom',
+        effectVal: 0,
+        riskVal: 0,
+        permanent: false,
+        active: true,
         desc: JSON.stringify(nextCfg)
       };
 
@@ -6688,13 +6731,23 @@ setInterval(() => {
       }
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
-        const runner = google.script.run.withSuccessHandler(() => {
-          if (typeof showFloatingText === 'function') showFloatingText('✅ บันทึกราคาตกปลาลงฐานข้อมูลเรียบร้อย!', '#34d399');
-        });
-        const fn = runner.adminSaveShopItem || runner.adminAddShopItem || runner.adminUpdateShopItem;
-        if (typeof fn === 'function') fn.call(runner, state.token, itemPayload);
+        if (typeof showFloatingText === 'function') showFloatingText('⏳ กำลังบันทึกราคาตกปลาลงฐานข้อมูล...', '#38bdf8');
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && Array.isArray(res.shopItems)) {
+              state.shopItems = res.shopItems;
+              state.adminShopCache = res.shopItems;
+            }
+            if (typeof showFloatingText === 'function') showFloatingText('✅ บันทึกราคาตกปลาลงฐานข้อมูลเรียบร้อย!', '#34d399');
+            openFishingModal('shop');
+          })
+          .withFailureHandler(err => {
+            if (typeof showFloatingText === 'function') showFloatingText('❌ บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : ''), '#f87171');
+          })
+          .adminSaveShopItem(state.token, itemPayload);
+      } else {
+        openFishingModal('shop');
       }
-      openFishingModal('shop');
     };
   };
 })();
@@ -7278,17 +7331,58 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
     { id: 'bait_divine', tier: 4, name: 'เหยื่อวิเศษแห่งบ่อน้ำ', icon: '💎', packQty: 5, price: 7500, waitMs: 1600, minTier: 2, rareShift: 75, desc: 'เหยื่อชั้นสูง ดึงดูดปลา Epic และ Legendary อย่างมาก' }
   ];
 
-  const FISH_CATALOG = [
+const FISH_CATALOG = [
+    // --- Tier 1: Common (ทั่วไป) ---
     { id: 'fish_minnow', name: 'ปลาซิวเงิน', icon: '🐟', tier: 1, rarity: 'Common', basePrice: 45, baseExp: 30, minKg: 0.2, maxKg: 0.8, agility: 0.8, favPet: 'cat' },
     { id: 'fish_tilapia', name: 'ปลานิลทอง', icon: '🐠', tier: 1, rarity: 'Common', basePrice: 75, baseExp: 45, minKg: 0.8, maxKg: 2.5, agility: 0.95, favPet: 'dog' },
-    { id: 'fish_catfish', name: 'ปลาดุกยักษ์', icon: '🐡', tier: 1, rarity: 'Common', basePrice: 110, baseExp: 65, minKg: 1.5, maxKg: 5.0, agility: 1.1, favPet: 'fox' },
+    { id: 'fish_gourami', name: 'ปลาสลิดใบไม้', icon: '🍃', tier: 1, rarity: 'Common', basePrice: 90, baseExp: 55, minKg: 0.5, maxKg: 1.8, agility: 1.0, favPet: 'fox' },
+    { id: 'fish_catfish', name: 'ปลาดุกยักษ์', icon: '🐡', tier: 1, rarity: 'Common', basePrice: 110, baseExp: 65, minKg: 1.5, maxKg: 5.0, agility: 1.1, favPet: 'dog' },
+    { id: 'fish_snakehead', name: 'ปลาช่อนนา', icon: '🐍', tier: 1, rarity: 'Common', basePrice: 140, baseExp: 80, minKg: 1.8, maxKg: 6.0, agility: 1.18, favPet: 'owl' },
+    { id: 'fish_crab', name: 'ปูม้าก้ามฟ้า', icon: '🦀', tier: 1, rarity: 'Common', basePrice: 165, baseExp: 95, minKg: 0.6, maxKg: 2.2, agility: 1.15, favPet: 'cat' },
+
+    // --- Tier 2: Rare (หายาก) ---
     { id: 'fish_koi', name: 'ปลาคาร์ปจักรพรรดิ', icon: '🎏', tier: 2, rarity: 'Rare', basePrice: 280, baseExp: 130, minKg: 2.0, maxKg: 7.5, agility: 1.35, favPet: 'kitsune' },
+    { id: 'fish_puffer', name: 'ปลาปักเป้าหนามทอง', icon: '🐡', tier: 2, rarity: 'Rare', basePrice: 340, baseExp: 155, minKg: 1.2, maxKg: 4.5, agility: 1.42, favPet: 'fox' },
     { id: 'fish_salmon', name: 'ปลาแซลมอนสีชาด', icon: '🍣', tier: 2, rarity: 'Rare', basePrice: 420, baseExp: 185, minKg: 3.0, maxKg: 11.0, agility: 1.5, favPet: 'cat' },
+    { id: 'fish_seahorse', name: 'ม้าน้ำมงกุฎ', icon: '🐴', tier: 2, rarity: 'Rare', basePrice: 490, baseExp: 215, minKg: 0.4, maxKg: 1.5, agility: 1.58, favPet: 'unicorn' },
     { id: 'fish_eel', name: 'ปลาไหลสายฟ้า', icon: '⚡', tier: 2, rarity: 'Rare', basePrice: 560, baseExp: 240, minKg: 2.5, maxKg: 9.0, agility: 1.65, favPet: 'owl' },
+    { id: 'fish_lobster', name: 'กุ้งมังกรเจ็ดสี', icon: '🦞', tier: 2, rarity: 'Rare', basePrice: 680, baseExp: 290, minKg: 2.2, maxKg: 8.5, agility: 1.72, favPet: 'kitsune' },
+
+    // --- Tier 3: Epic (มหากาพย์) ---
+    { id: 'fish_tuna', name: 'ปลาทูน่าครีบน้ำเงิน', icon: '🐟', tier: 3, rarity: 'Epic', basePrice: 1100, baseExp: 430, minKg: 15.0, maxKg: 45.0, agility: 1.82, favPet: 'dog' },
     { id: 'fish_octopus', name: 'หมึกยักษ์น้ำลึก', icon: '🐙', tier: 3, rarity: 'Epic', basePrice: 1350, baseExp: 520, minKg: 8.0, maxKg: 25.0, agility: 1.9, favPet: 'kitsune' },
+    { id: 'fish_swordfish', name: 'ปลากระโทงแทงดาบ', icon: '🗡️', tier: 3, rarity: 'Epic', basePrice: 1650, baseExp: 630, minKg: 18.0, maxKg: 55.0, agility: 2.0, favPet: 'owl' },
     { id: 'fish_stingray', name: 'ปลากระเบนแสงจันทร์', icon: '🛸', tier: 3, rarity: 'Epic', basePrice: 1950, baseExp: 740, minKg: 12.0, maxKg: 40.0, agility: 2.1, favPet: 'unicorn' },
+    { id: 'fish_angler', name: 'ปลาแองเกลอร์โคมวิญญาณ', icon: '🏮', tier: 3, rarity: 'Epic', basePrice: 2350, baseExp: 880, minKg: 6.0, maxKg: 18.0, agility: 2.18, favPet: 'fox' },
+    { id: 'fish_shark', name: 'ฉลามเสือดาวแห่งเกาะ', icon: '🦈', tier: 3, rarity: 'Epic', basePrice: 2800, baseExp: 1050, minKg: 35.0, maxKg: 95.0, agility: 2.28, favPet: 'dragon' },
+
+    // --- Tier 4: Legendary (ตำนาน) ---
+    { id: 'fish_arowana', name: 'ปลามังกรเงินโบราณ', icon: '✨', tier: 4, rarity: 'Legendary', basePrice: 4500, baseExp: 1500, minKg: 15.0, maxKg: 42.0, agility: 2.38, favPet: 'unicorn' },
     { id: 'fish_dragon', name: 'ปลามังกรทองคำ', icon: '🐉', tier: 4, rarity: 'Legendary', basePrice: 5500, baseExp: 1800, minKg: 25.0, maxKg: 88.0, agility: 2.45, favPet: 'dragon' },
-    { id: 'fish_whale', name: 'วาฬจิ๋วแห่งเมฆา', icon: '🐳', tier: 4, rarity: 'Legendary', basePrice: 8800, baseExp: 2800, minKg: 50.0, maxKg: 150.0, agility: 2.75, favPet: 'dragon' }
+    { id: 'fish_phoenix_koi', name: 'ปลาคาร์ปเพลิงฟีนิกซ์', icon: '🔥', tier: 4, rarity: 'Legendary', basePrice: 6800, baseExp: 2200, minKg: 18.0, maxKg: 60.0, agility: 2.55, favPet: 'kitsune' },
+    { id: 'fish_kraken', name: 'ลูกคราเคนแห่งห้วงลึก', icon: '🦑', tier: 4, rarity: 'Legendary', basePrice: 7900, baseExp: 2500, minKg: 45.0, maxKg: 130.0, agility: 2.65, favPet: 'owl' },
+    { id: 'fish_whale', name: 'วาฬจิ๋วแห่งเมฆา', icon: '🐳', tier: 4, rarity: 'Legendary', basePrice: 8800, baseExp: 2800, minKg: 50.0, maxKg: 150.0, agility: 2.75, favPet: 'dragon' },
+    { id: 'fish_leviathan', name: 'เลวีอาธานผู้พิทักษ์เกาะ', icon: '🌊', tier: 4, rarity: 'Legendary', basePrice: 12500, baseExp: 4000, minKg: 80.0, maxKg: 250.0, agility: 2.9, favPet: 'dragon' }
+  ];
+
+  const TRAP_UPGRADES = [
+    { level: 1, price: 2500, intervalSec: 180, capacity: 4, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 3 นาที (เก็บได้สูงสุด 4 ตัว)' },
+    { level: 2, price: 11000, intervalSec: 120, capacity: 8, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 2 นาที (เก็บได้สูงสุด 8 ตัว, มีโอกาสได้ปลา Rare)' },
+    { level: 3, price: 32000, intervalSec: 75, capacity: 15, desc: 'ดักปลาอัตโนมัติ 1 ตัว ทุก 75 วินาที (เก็บได้สูงสุด 15 ตัว, โอกาส Rare สูง)' }
+  ];
+
+  const ENCYCLOPEDIA_MILESTONES = [
+    { count: 5, rewardCoins: 1200, label: 'สะสมครบ 5 สายพันธุ์' },
+    { count: 10, rewardCoins: 4500, label: 'สะสมครบ 10 สายพันธุ์' },
+    { count: 16, rewardCoins: 12000, label: 'สะสมครบ 16 สายพันธุ์' },
+    { count: 24, rewardCoins: 45000, label: 'สะสมครบทั้ง 24 สายพันธุ์!' }
+  ];
+
+  const FISHING_TITLES_META = [
+    { id: 'angler_rookie', name: '🎣 นักตกปลามือสมัครเล่น', reqLabel: 'ตกปลาครบ 10 ตัว', check: f => (f.totalCaught || 0) >= 10, progress: f => `${Math.min(10, f.totalCaught || 0)}/10` },
+    { id: 'pet_fish_chef', name: '🐟 เชฟประจำคอกสัตว์', reqLabel: 'ป้อนปลาให้สัตว์เลี้ยงครบ 20 ตัว', check: f => (f.totalFed || 0) >= 20, progress: f => `${Math.min(20, f.totalFed || 0)}/20` },
+    { id: 'well_guardian', name: '🌊 เจ้าแห่งบ่อน้ำศักดิ์สิทธิ์', reqLabel: 'ตกปลาระดับ Legendary ได้ 1 ตัว', check: f => (f.legendaryCaught || 0) >= 1, progress: f => `${Math.min(1, f.legendaryCaught || 0)}/1` },
+    { id: 'legendary_angler', name: '👑 ราชันย์นักล่าปลาตำนาน', reqLabel: `สะสมสมุดภาพปลาครบ ${FISH_CATALOG.length}/${FISH_CATALOG.length} ชนิด`, check: f => Object.keys(f.encyclopedia || {}).length >= FISH_CATALOG.length, progress: f => `${Object.keys(f.encyclopedia || {}).length}/${FISH_CATALOG.length}` }
   ];
 
   const TRAP_UPGRADES = [
@@ -8049,7 +8143,7 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
           </div>
           <div class="fish-card-box">
             <div style="font-size:11px;color:#64748b;">สมุดภาพปลา</div>
-            <div style="font-size:18px;font-weight:800;color:#059669;">${speciesCount} / 10 ชนิด</div>
+            <div style="font-size:18px;font-weight:800;color:#059669;">${speciesCount} / ${FISH_CATALOG.length} ชนิด</div>
           </div>
         </div>
       </div>
@@ -8061,6 +8155,9 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
     const card = document.getElementById('fishing-modal-card');
     if (!card) return;
     const f = getFishingState();
+    if (typeof window.syncFishingCatalogPrices === 'function') {
+      window.syncFishingCatalogPrices(FISH_CATALOG, ROD_CATALOG, LINE_CATALOG, BAIT_CATALOG, TRAP_UPGRADES);
+    }
     const rod = getEquippedRod(f);
     const line = getEquippedLine(f);
     const bait = getEquippedBait(f);
@@ -8406,7 +8503,7 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
 
       bodyHtml = `
         <div class="fish-card-box" style="background:#eff6ff;border-color:#93c5fd;">
-          <div style="font-size:13px;font-weight:800;color:#1d4ed8;margin-bottom:6px;">📖 รางวัลสะสมสมุดภาพปลา (${discoveredCount}/10 สายพันธุ์)</div>
+          <div style="font-size:13px;font-weight:800;color:#1d4ed8;margin-bottom:6px;">📖 รางวัลสะสมสมุดภาพปลา (${discoveredCount}/${FISH_CATALOG.length} สายพันธุ์</div>
           ${milestonesHtml}
         </div>
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">
