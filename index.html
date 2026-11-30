@@ -1307,7 +1307,7 @@
     })();
   </script>
 
-  
+
 </head>
 
 <body>
@@ -5238,9 +5238,17 @@ function enterGame(res) {
         state.petStars = g.petStars || {};
         state.petLevels = g.petLevels || {};
         state.prestigeDecor = Number(g.prestigeDecor) || 0;
-        if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = normalizePlotsArray(g.plots);
+        state.activeEffects = g.activeEffects || {};
+        if (!state.stats) state.stats = createDefaultStats();
+        if (state.stats.farmSignText && !state.activeEffects.farmSignText) {
+        state.activeEffects.farmSignText = state.stats.farmSignText;
+        setTimeout(() => scheduleAutoSave(true), 1200);
+      } else if (!state.stats.farmSignText && state.activeEffects.farmSignText) {
+        state.stats.farmSignText = state.activeEffects.farmSignText;
       }
-
+      if (Array.isArray(g.plots) && g.plots.length > 0) state.plots = g.plots;
+        normalizePlotsArray(g.plots);
+    }
       applyIncomingChatAndPresence(res.chatMessages || [], res.onlineUsers || [], true);
 
       document.getElementById('auth-modal-backdrop').classList.remove('open');
@@ -6593,9 +6601,17 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
           ? (state.visitingFriend.friend.displayName || 'ฟาร์มเพื่อน')
           : ((state.user && state.user.displayName) || 'ฟาร์มของฉัน');
 
-        const signMsg = (rawStats.farmSignText && String(rawStats.farmSignText).trim())
-          ? String(rawStats.farmSignText).trim()
-          : 'ยินดีต้อนรับสู่ฟาร์มของเรา 🌱';
+        let rawEffects = isVisiting
+      ? (state.visitingFriend.gameData && state.visitingFriend.gameData.activeEffects)
+      : state.activeEffects;
+    if (typeof rawEffects === 'string') {
+      try { rawEffects = JSON.parse(rawEffects); } catch (e) { rawEffects = {}; }
+    }
+    rawEffects = rawEffects || {};
+
+    const friendSign = isVisiting && state.visitingFriend.friend && state.visitingFriend.friend.farmSignText;
+    const resolvedSign = String(friendSign || rawStats.farmSignText || rawEffects.farmSignText || '').trim();
+    const signMsg = resolvedSign || 'ยินดีต้อนรับสู่ฟาร์มของเรา 🌱';
 
         const likesCount = isVisiting
           ? (Number(state.visitingFriend.friend.totalLikes) || 0)
