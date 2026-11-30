@@ -7377,7 +7377,11 @@ farmSignGroup.scale.set(2.2, 2.2, 2.2);
               if (typeof syncIslandCrownVisual === 'function') {
                 syncIslandCrownVisual(state.hallOfFameTop3);
               }
-              renderHallOfFameTop3(currentHofCategory === 'donate' ? state.hallOfFameTop3 : state.hallOfFamePopularTop3);
+              if (currentHofCategory === 'fishing' && typeof window.renderFishingHallOfFame === 'function') {
+  window.renderFishingHallOfFame();
+} else {
+  renderHallOfFameTop3(currentHofCategory === 'donate' ? state.hallOfFameTop3 : state.hallOfFamePopularTop3);
+}
               updateFarmSignboardVisual();
             }
           })
