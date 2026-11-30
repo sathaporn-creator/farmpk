@@ -1472,48 +1472,37 @@
       </div>
     </div>
 
-    <!-- Bottom Dock -->
-<!-- Bottom Dock (🎒 กระเป๋า & เครื่องมือฟาร์ม) -->
-    <div class="glass bottom-dock" id="bottom-dock">
-      <div class="dock-top-row">
-        <div class="cat-tabs" id="shop-cat-tabs">
-          <button class="tab-btn active" data-cat="seed">🌱 เมล็ดพืช</button>
-          <button class="tab-btn" data-cat="fertilizer">🧪 ปุ๋ย</button>
-          <button class="tab-btn" data-cat="weed">🌿 กำจัดวัชพืช</button>
-          <button class="tab-btn" data-cat="tool">🚿 อุปกรณ์</button>
-          <button class="tab-btn" data-cat="pet_egg">🐾 สัตว์เลี้ยง</button>
-          <button class="tab-btn" data-cat="prank">👻 แกล้งเพื่อน</button>
-          <button class="tab-btn" data-cat="harvest_bag">🌾 ผลผลิต</button>
+ <!-- Bottom Dock (🎒 กระเป๋า สีฟ้า / 🏪 ร้านค้า สีส้ม) -->
+    <div class="glass bottom-dock" id="bottom-dock" style="background:linear-gradient(135deg, rgba(224,242,254,0.97), rgba(186,230,253,0.95)); border:2px solid #0284c7; transition:background 0.25s ease, border-color 0.25s ease;">
+      <!-- แถวบนสุด: ปุ่มสลับโหมด กระเป๋า (ฟ้า) vs ร้านค้า (ส้ม) + เครื่องมือหลัก -->
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btn-mode-bag" onclick="switchDockMode('bag')" style="background:#0284c7; color:#fff; border:2px solid #0369a1; border-radius:12px; padding:5px 14px; font-size:13px; font-weight:800; cursor:pointer; box-shadow:0 2px 8px rgba(2,132,199,0.35); transition:all 0.2s;">🎒 กระเป๋า</button>
+          <button id="btn-mode-shop" onclick="switchDockMode('shop')" style="background:#fff; color:#d97706; border:2px solid #f59e0b; border-radius:12px; padding:5px 14px; font-size:13px; font-weight:800; cursor:pointer; transition:all 0.2s;">🏪 ร้านค้า</button>
+          <span id="dock-shop-coin-badge" class="hidden" style="background:#fffbeb; color:#b45309; border:1.5px solid #f59e0b; border-radius:10px; padding:4px 10px; font-size:12.5px; font-weight:800;">🪙 <span id="dock-coin-val">0</span></span>
         </div>
-        <div style="display:flex; align-items:center; gap:5px;">
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
           <div class="active-tool-pill" id="active-tool-label">โหมด: ปลูกผัก (เลือกเมล็ด)</div>
-          <button class="btn-toggle-dock" onclick="openShopModal()" style="background:#f39c12; color:#fff; border-color:#d68910;">🏪 ร้านค้า</button>
           <button class="btn-toggle-dock" id="btn-harvest-mode" onclick="selectHarvestMode()" style="background:#2ecc71; color:#fff; border-color:#27ae60;">🧺 เก็บเกี่ยว</button>
           <button class="btn-toggle-dock" id="btn-toggle-dock" onclick="toggleDockMinimize()">🔽 ย่อ</button>
         </div>
       </div>
-      <div class="shop-scroll" id="shop-items-container"></div>
-    </div>
 
-    <!-- ================= SHOP MODAL (🏪 ร้านค้าแยก) ================= -->
-    <div class="modal-backdrop hidden" id="shop-modal-backdrop" onclick="if(event.target===this) closeModal('shop-modal-backdrop')">
-      <div class="glass modal-box wide" style="max-width:780px; width:94%; max-height:85vh; display:flex; flex-direction:column;">
-        <div class="modal-header" style="margin-bottom:8px;">
-          <h2 class="modal-title">🏪 ร้านค้าฟาร์มพังกาญจน์</h2>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="glass stat-pill coin-pill" style="padding:4px 10px; font-size:13px;">🪙 <span id="shop-modal-coins">0</span></span>
-            <button class="btn btn-save" onclick="closeModal('shop-modal-backdrop')">ปิด</button>
-          </div>
+      <!-- แถวหมวดหมู่ (เปลี่ยนตามโหมด กระเป๋า / ร้านค้า) -->
+      <div class="dock-top-row" style="margin-bottom:6px;">
+        <div class="cat-tabs" id="shop-cat-tabs">
+          <button class="tab-btn active" data-cat="seed" onclick="selectDockCat('seed')">🌱 เมล็ดพืช</button>
+          <button class="tab-btn" data-cat="fertilizer" onclick="selectDockCat('fertilizer')">🧪 ปุ๋ย</button>
+          <button class="tab-btn" data-cat="weed" onclick="selectDockCat('weed')">🌿 กำจัดวัชพืช</button>
+          <button class="tab-btn" data-cat="tool" onclick="selectDockCat('tool')">🚿 อุปกรณ์</button>
+          <button class="tab-btn" data-cat="pet_egg" onclick="selectDockCat('pet_egg')">🐾 สัตว์เลี้ยง</button>
+          <button class="tab-btn" data-cat="prank" onclick="selectDockCat('prank')">👻 แกล้งเพื่อน</button>
+          <button class="tab-btn" data-cat="harvest_bag" onclick="selectDockCat('harvest_bag')">🌾 ผลผลิต</button>
         </div>
-        <div class="cat-tabs" id="shop-modal-tabs" style="margin-bottom:10px; flex-wrap:wrap;">
-          <button class="tab-btn active" data-shop-cat="consumables" onclick="switchShopModalCat('consumables')">🛒 อุปกรณ์ & ยา</button>
-          <button class="tab-btn" data-shop-cat="pets" onclick="switchShopModalCat('pets')">🥚 ไข่ & สัตว์เลี้ยง</button>
-          <button class="tab-btn" data-shop-cat="prank" onclick="switchShopModalCat('prank')">👻 แกล้งเพื่อน</button>
-          <button class="tab-btn" data-shop-cat="defense" onclick="switchShopModalCat('defense')">🛡️ ป้องกัน</button>
-          <button class="tab-btn" data-shop-cat="build" onclick="switchShopModalCat('build')">🏡 ขยายเกาะ & อัปเกรด</button>
-        </div>
-        <div id="shop-modal-items-container" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; overflow-y:auto; padding:4px 2px; max-height:60vh;"></div>
       </div>
+
+      <!-- พื้นที่แสดงการ์ดไอเทม/สินค้า -->
+      <div class="shop-scroll" id="shop-items-container"></div>
     </div>
 
     <div id="status-card-wrapper">
@@ -3491,31 +3480,53 @@ function normalizePlotsArray(arr) {
       const req = Math.max(1, Number(item.minLevel) || 1);
       return state.level >= req;
     }
-    let currentShopModalCat = 'consumables';
+    let currentDockMode = 'bag'; // 'bag' (โทนสีฟ้า) หรือ 'shop' (โทนสีส้ม)
+    let lastBagCat = 'seed';
+    let lastShopCat = 'shop_consumables';
 
     function openBagDock() {
-      if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
-      const dock = document.getElementById('bottom-dock');
-      if (dock && dock.classList.contains('minimized') && typeof toggleDockMinimize === 'function') {
-        toggleDockMinimize();
-      }
-      renderShopDock();
+      switchDockMode('bag', null, true);
     }
 
     function openShopModal(cat) {
-      if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
-      if (cat) currentShopModalCat = cat;
-      const modal = document.getElementById('shop-modal-backdrop');
-      if (modal) modal.classList.remove('hidden');
-      switchShopModalCat(currentShopModalCat);
+      const mappedCat = cat === 'pets' ? 'shop_pets'
+        : cat === 'prank' ? 'shop_prank'
+        : cat === 'defense' ? 'shop_defense'
+        : cat === 'build' ? 'shop_build'
+        : (cat && cat.startsWith('shop_') ? cat : 'shop_consumables');
+      switchDockMode('shop', mappedCat, true);
     }
 
-    function switchShopModalCat(cat) {
-      currentShopModalCat = cat || 'consumables';
-      document.querySelectorAll('#shop-modal-tabs .tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.shopCat === currentShopModalCat);
-      });
-      renderShopModal();
+    function selectDockCat(cat) {
+      if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+      if (cat && cat.startsWith('shop_')) {
+        currentDockMode = 'shop';
+        lastShopCat = cat;
+      } else {
+        currentDockMode = 'bag';
+        lastBagCat = cat;
+      }
+      state.currentShopCat = cat;
+      renderShopDock();
+    }
+
+    function switchDockMode(mode, targetCat, forceOpen) {
+      if (typeof SFX !== 'undefined' && SFX.playPop) SFX.playPop();
+      currentDockMode = mode === 'shop' ? 'shop' : 'bag';
+
+      if (currentDockMode === 'shop') {
+        if (targetCat) lastShopCat = targetCat;
+        state.currentShopCat = lastShopCat || 'shop_consumables';
+      } else {
+        if (targetCat) lastBagCat = targetCat;
+        state.currentShopCat = lastBagCat || 'seed';
+      }
+
+      const dock = document.getElementById('bottom-dock');
+      if (dock && forceOpen && dock.classList.contains('minimized') && typeof toggleDockMinimize === 'function') {
+        toggleDockMinimize();
+      }
+      renderShopDock();
     }
 
     function buyItemToBag(id) {
@@ -3550,16 +3561,226 @@ function normalizePlotsArray(arr) {
 
     function renderShopDock() {
       const containerEl = document.getElementById('shop-items-container');
+      const tabsEl = document.getElementById('shop-cat-tabs');
       if (!containerEl) return;
-      const cat = state.currentShopCat || 'seed';
 
-      // ซิงก์หน้าร้านค้าด้วยหากเปิดค้างไว้
-      const shopModal = document.getElementById('shop-modal-backdrop');
-      if (shopModal && !shopModal.classList.contains('hidden')) {
-        renderShopModal();
+      let cat = state.currentShopCat || 'seed';
+      if (cat === 'build') cat = 'shop_build';
+      if (cat.startsWith('shop_')) {
+        currentDockMode = 'shop';
+        lastShopCat = cat;
+      } else {
+        currentDockMode = 'bag';
+        lastBagCat = cat;
       }
 
-      // แท็บผลผลิตในกระเป๋า
+      // ปรับสีแถบด้านล่าง (กระเป๋า = โทนสีฟ้า / ร้านค้า = โทนสีส้ม)
+      const dock = document.getElementById('bottom-dock');
+      const btnBag = document.getElementById('btn-mode-bag');
+      const btnShop = document.getElementById('btn-mode-shop');
+      const coinBadge = document.getElementById('dock-shop-coin-badge');
+      const coinVal = document.getElementById('dock-coin-val');
+
+      if (currentDockMode === 'shop') {
+        if (dock) {
+          dock.style.background = 'linear-gradient(135deg, rgba(255,247,237,0.97), rgba(254,215,170,0.95))';
+          dock.style.borderColor = '#f97316';
+        }
+        if (btnShop) {
+          btnShop.style.background = '#ea580c';
+          btnShop.style.color = '#fff';
+          btnShop.style.borderColor = '#c2410c';
+          btnShop.style.boxShadow = '0 2px 8px rgba(234,88,12,0.35)';
+          btnShop.style.transform = 'scale(1.03)';
+        }
+        if (btnBag) {
+          btnBag.style.background = '#fff';
+          btnBag.style.color = '#0284c7';
+          btnBag.style.borderColor = '#38bdf8';
+          btnBag.style.boxShadow = 'none';
+          btnBag.style.transform = 'scale(1)';
+        }
+        if (coinBadge) coinBadge.classList.remove('hidden');
+        if (coinVal) coinVal.textContent = Number(state.coins || 0).toLocaleString();
+      } else {
+        if (dock) {
+          dock.style.background = 'linear-gradient(135deg, rgba(224,242,254,0.97), rgba(186,230,253,0.95))';
+          dock.style.borderColor = '#0284c7';
+        }
+        if (btnBag) {
+          btnBag.style.background = '#0284c7';
+          btnBag.style.color = '#fff';
+          btnBag.style.borderColor = '#0369a1';
+          btnBag.style.boxShadow = '0 2px 8px rgba(2,132,199,0.35)';
+          btnBag.style.transform = 'scale(1.03)';
+        }
+        if (btnShop) {
+          btnShop.style.background = '#fff';
+          btnShop.style.color = '#d97706';
+          btnShop.style.borderColor = '#f59e0b';
+          btnShop.style.boxShadow = 'none';
+          btnShop.style.transform = 'scale(1)';
+        }
+        if (coinBadge) coinBadge.classList.add('hidden');
+      }
+
+      // วาดปุ่มหมวดหมู่ตามโหมดที่เลือก
+      if (tabsEl) {
+        const tabList = currentDockMode === 'shop'
+          ? [
+              { id: 'shop_consumables', label: '🛒 อุปกรณ์ & ยา' },
+              { id: 'shop_pets', label: '🥚 ไข่ & สัตว์เลี้ยง' },
+              { id: 'shop_prank', label: '👻 แกล้งเพื่อน' },
+              { id: 'shop_defense', label: '🛡️ ป้องกัน' },
+              { id: 'shop_build', label: '🏡 ขยายเกาะ & อัปเกรด' }
+            ]
+          : [
+              { id: 'seed', label: '🌱 เมล็ดพืช' },
+              { id: 'fertilizer', label: '🧪 ปุ๋ย' },
+              { id: 'weed', label: '🌿 กำจัดวัชพืช' },
+              { id: 'tool', label: '🚿 อุปกรณ์' },
+              { id: 'pet_egg', label: '🐾 สัตว์เลี้ยง' },
+              { id: 'prank', label: '👻 แกล้งเพื่อน' },
+              { id: 'harvest_bag', label: '🌾 ผลผลิต' }
+            ];
+
+        const activeBg = currentDockMode === 'shop' ? 'background:#ea580c;color:#fff;border-color:#c2410c;' : 'background:#0284c7;color:#fff;border-color:#0369a1;';
+        tabsEl.innerHTML = tabList.map(t => {
+          const isAct = cat === t.id;
+          return `<button class="tab-btn ${isAct ? 'active' : ''}" data-cat="${t.id}" onclick="selectDockCat('${t.id}')" style="${isAct ? activeBg : ''}">${t.label}</button>`;
+        }).join('');
+      }
+
+      // ================= โหมดร้านค้า (🏪 โทนสีส้ม) =================
+      if (currentDockMode === 'shop') {
+        if (cat === 'shop_build') {
+          const plotFull = state.unlockedPlots >= MAX_PLOTS;
+          const curLv = Number(state.houseLevel) || 1;
+          const houseMax = curLv >= MAX_HOUSE_LEVEL;
+          const nextLv = curLv + 1;
+          const getHDef = (lv) => Array.isArray(HOUSE_DEFS)
+            ? (HOUSE_DEFS.find(d => d && d.level === lv) || HOUSE_DEFS[lv])
+            : (HOUSE_DEFS && HOUSE_DEFS[lv]);
+          const curDef = getHDef(curLv) || { name: 'กระท่อมไม้' };
+          const nextDef = getHDef(nextLv) || {};
+          const nextCost = nextDef.cost ?? nextDef.price ?? 0;
+          const reqPlayerLv = nextDef.minLevel || nextDef.reqLevel || 1;
+          const lockByLv = !houseMax && (state.level < reqPlayerLv);
+          const perkText = nextDef.perk || nextDef.desc || 'เพิ่มขนาดและบัฟบ้านให้ดียิ่งขึ้น';
+
+          const unlockedArr = state.plots.slice(0, state.unlockedPlots);
+          const tier0Count = unlockedArr.filter(pl => !pl.soilTier).length;
+          const tier1Count = unlockedArr.filter(pl => pl.soilTier === 1).length;
+          const tier2Count = unlockedArr.filter(pl => pl.soilTier === 2).length;
+          const soilAllMax = tier0Count === 0 && tier1Count === 0;
+          const soilNextName = tier0Count > 0 ? '🌋 ดินภูเขาไฟ (โตไว +35%)' : '✨ ดินทองคำ (โตไว +70% & ติดพืชทอง)';
+          const soilNextCost = tier0Count > 0 ? 25000 : 150000;
+
+          const pTier = Number(state.prestigeDecor) || 0;
+          const prestigeList = [
+            { name: '🐉 รูปปั้นมังกรทองคำคู่', cost: 500000, desc: 'ตั้งมังกรทองคำ 3D ขนาบบ้าน + โตไวทั้งสวน +15%' },
+            { name: '🔮 เสาผลึกสุริยันคู่', cost: 2000000, desc: 'เสาคริสตัลลอยหมุนรอบเกาะ + โตไวทั้งสวน +35%' },
+            { name: '👑 วงแหวนจักรพรรดิแห่งฟาร์ม', cost: 10000000, desc: 'วงแหวนทองคำเหนือปราสาท + โตไวทั้งสวน +60%' }
+          ];
+          const nextPrestige = prestigeList[pTier];
+
+          containerEl.innerHTML = `
+            <div class="item-card" onclick="buyPlotUpgrade()">
+              <div class="item-head"><span>🏡 ขยายแปลงผัก</span><span class="price-tag">${plotFull ? 'เต็ม' : getNextPlotUpgradeCost().toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-desc">ปลดล็อคแปลงปลูกเพิ่ม +1 ช่อง (${state.unlockedPlots}/${MAX_PLOTS})</div>
+            </div>
+            <div class="item-card ${lockByLv ? 'locked' : ''}" onclick="buyHouseUpgrade()">
+              <div class="item-head"><span>🏰 ต่อเติมบ้าน (Lv.${curLv}/${MAX_HOUSE_LEVEL})</span><span class="price-tag">${houseMax ? 'สูงสุด' : nextCost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-desc">${houseMax ? `✨ ระดับสูงสุด: ${curDef.name}` : `ถัดไป: <b>${nextDef.name || 'Lv.' + nextLv}</b> • ${perkText}`}</div>
+              <div class="item-foot"><span class="own-tag">ปัจจุบัน: ${curDef.name}</span>${!houseMax && reqPlayerLv > 1 ? `<span class="${lockByLv ? 'lock-lv-tag' : 'own-tag'}">${lockByLv ? '🔒 ต้องตัวละคร Lv.' + reqPlayerLv : '✅ Lv.' + reqPlayerLv + '+'}</span>` : ''}</div>
+            </div>
+            <div class="item-card" onclick="buySoilUpgrade()">
+              <div class="item-head"><span>🌋 อัปเกรดเกรดดิน (ทีละแปลง)</span><span class="price-tag">${soilAllMax ? 'เต็มทุกแปลง' : soilNextCost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-desc">${soilAllMax ? '✨ แปลงที่ปลดล็อคทั้งหมดเป็นดินทองคำระดับสูงสุดแล้ว!' : `อัปเกรด 1 แปลงเป็น <b>${soilNextName}</b>`}</div>
+              <div class="item-foot"><span class="own-tag">ภูเขาไฟ: ${tier1Count} | ทองคำ: ${tier2Count}/${state.unlockedPlots}</span></div>
+            </div>
+            <div class="item-card" onclick="buyPrestigeMonument()">
+              <div class="item-head"><span>👑 อนุสาวรีย์มหาเศรษฐี (${pTier}/3)</span><span class="price-tag">${!nextPrestige ? 'สูงสุด' : nextPrestige.cost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-desc">${!nextPrestige ? '✨ ครอบครองสิ่งปลูกสร้างเกียรติยศครบทุกชิ้นแล้ว!' : `ถัดไป: <b>${nextPrestige.name}</b> • ${nextPrestige.desc}`}</div>
+            </div>
+          `;
+          return;
+        }
+
+        if (cat === 'shop_pets') {
+          const eggItems = state.shopItems.filter(it => it.active && it.category === 'pet_egg');
+          const eggHtml = eggItems.map(it => {
+            const unlockedLv = canAffordLevel(it);
+            const minLv = Math.max(1, Number(it.minLevel) || 1);
+            const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
+            return `
+              <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyAndHatchEgg('${it.id}')">
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
+                <div class="item-desc">${it.desc}</div>
+                <div class="item-foot"><span class="own-tag">สัตว์เลี้ยง: ${state.pets.length}/4</span>${lvBadge}</div>
+              </div>
+            `;
+          }).join('');
+
+          containerEl.innerHTML = eggHtml + `
+            <div class="item-card" style="border:2px solid #38bdf8;background:linear-gradient(135deg,#f0f9ff,#e0f2fe);" onclick="rollPetGacha('normal')">
+              <div class="item-head"><span>🥚 ตู้สุ่มไข่มาตรฐาน</span><span class="price-tag">15,000 🪙</span></div>
+              <div class="item-desc">ลุ้นรับ 🐔ไก่ 🦆เป็ด 🐇กระต่าย 🐸กบ 🐕หมา 🐝ผึ้ง 🦉นกฮูก (ตัวซ้ำ = +1 Lv & คืนเงิน 30%)</div>
+              <div class="item-foot"><span style="font-size:11px;color:#0284c7;font-weight:700;">🎲 คลิกสุ่มไข่ 1 ฟอง</span></div>
+            </div>
+            <div class="item-card" style="border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#fef3c7);" onclick="rollPetGacha('legendary')">
+              <div class="item-head"><span>🔮 ตู้สุ่มไข่เทพในตำนาน</span><span class="price-tag">120,000 🪙</span></div>
+              <div class="item-desc">ลุ้นระดับเทพ <b>🐢เต่ามรกต 🐉มังกร 🔥ฟีนิกซ์ 🦄ยูนิคอร์น 🦊จิ้งจอกเก้าหาง</b>!</div>
+              <div class="item-foot"><span style="font-size:11px;color:#b45309;font-weight:700;">✨ การันตี Rare+ (ตัวซ้ำ = +2 Lv!)</span></div>
+            </div>
+          `;
+          return;
+        }
+
+        if (cat === 'shop_defense') {
+          const items = state.shopItems.filter(it => it.active && it.category === 'defense');
+          containerEl.innerHTML = items.map(it => {
+            const unlockedLv = canAffordLevel(it);
+            const minLv = Math.max(1, Number(it.minLevel) || 1);
+            const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
+            return `
+              <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyDefenseItem('${it.id}')">
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
+                <div class="item-desc">${it.desc}</div>
+                <div class="item-foot">${lvBadge}<span class="own-tag">คลิกซื้อทันที</span></div>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        // shop_consumables (weed, tool) & shop_prank (prank)
+        const targetCategories = cat === 'shop_prank' ? ['prank'] : ['weed', 'tool'];
+        const items = state.shopItems.filter(it => it.active && targetCategories.includes(it.category));
+        containerEl.innerHTML = items.map(it => {
+          const ownedQty = state.items[it.id] || 0;
+          const unlockedLv = canAffordLevel(it);
+          const minLv = Math.max(1, Number(it.minLevel) || 1);
+          const alreadyOwnedPerm = it.permanent && ownedQty > 0;
+          const btnLabel = !unlockedLv
+            ? `🔒 Lv.${minLv}`
+            : (alreadyOwnedPerm ? '✅ มีแล้ว' : `🛒 ซื้อ (${it.buyPrice.toLocaleString()} 🪙)`);
+
+          return `
+            <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyItemToBag('${it.id}')">
+              <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${ownedQty > 0 ? 'ในกระเป๋า: ' + ownedQty : ''}</span></div>
+              <div class="item-desc">${it.desc}</div>
+              <div class="item-foot">
+                <span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span>
+                <button class="btn btn-sell" style="padding:3px 9px; font-size:11px; ${alreadyOwnedPerm ? 'opacity:0.6;' : ''}" onclick="event.stopPropagation(); buyItemToBag('${it.id}')">${btnLabel}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // ================= โหมดกระเป๋า (🎒 โทนสีฟ้า) =================
       if (cat === 'harvest_bag') {
         const inv = state.inventory || {};
         const entries = Object.entries(inv).filter(([, qty]) => Number(qty) > 0);
@@ -3595,16 +3816,15 @@ function normalizePlotsArray(arr) {
         return;
       }
 
-      // แท็บสัตว์เลี้ยงในกระเป๋า
       if (cat === 'pet_egg') {
         if (!state.petStars || typeof state.petStars !== 'object') state.petStars = {};
         if (!state.petLevels || typeof state.petLevels !== 'object') state.petLevels = {};
         const activeList = getActivePetsList();
 
         let html = `
-          <div class="item-card" style="border:2px dashed #f59e0b; background:#fffbeb;" onclick="openShopModal('pets')">
-            <div class="item-head"><span>🥚 หาสัตว์เลี้ยงเพิ่ม</span><span class="price-tag">🏪 ร้านค้า</span></div>
-            <div class="item-desc">เปิดร้านค้าเพื่อซื้อไข่หรือสุ่มกาชาสัตว์เลี้ยง 12 สายพันธุ์</div>
+          <div class="item-card" style="border:2px dashed #f59e0b; background:#fffbeb;" onclick="switchDockMode('shop', 'shop_pets')">
+            <div class="item-head"><span>🥚 หาสัตว์เลี้ยงเพิ่ม</span><span class="price-tag">🏪 ไปร้านค้า</span></div>
+            <div class="item-desc">สลับไปโหมดร้านค้าเพื่อซื้อไข่หรือสุ่มกาชาสัตว์เลี้ยง 12 สายพันธุ์</div>
           </div>
         `;
 
@@ -3645,7 +3865,6 @@ function normalizePlotsArray(arr) {
         return;
       }
 
-      // แท็บเมล็ดพืช & ปุ๋ย (เลือกโหมดใช้งานบนแปลง)
       if (cat === 'seed' || cat === 'fertilizer') {
         const items = state.shopItems.filter(it => it.active && it.category === cat);
         containerEl.innerHTML = items.map(it => {
@@ -3675,9 +3894,9 @@ function normalizePlotsArray(arr) {
         return;
       }
 
-      // แท็บไอเทมในกระเป๋า (weed, tool, prank) -> แสดงเฉพาะของที่มีในกระเป๋า
+      // หมวดของใช้ในกระเป๋า (weed, tool, prank)
       const bagItems = state.shopItems.filter(it => it.active && it.category === cat && (state.items[it.id] || 0) > 0);
-      const shopTargetCat = cat === 'prank' ? 'prank' : 'consumables';
+      const shopTargetCat = cat === 'prank' ? 'shop_prank' : 'shop_consumables';
 
       let bagHtml = bagItems.map(it => {
         const ownedQty = state.items[it.id] || 0;
@@ -3688,7 +3907,7 @@ function normalizePlotsArray(arr) {
             <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${it.permanent ? 'มีแล้ว' : 'มี ' + ownedQty + ' ชิ้น'}</span></div>
             <div class="item-desc">${it.desc}</div>
             <div class="item-foot">
-              <span style="font-size:11px; color:#27ae60; font-weight:700;">อยู่ในกระเป๋า</span>
+              <span style="font-size:11px; color:#0284c7; font-weight:700;">อยู่ในกระเป๋า</span>
               <button class="btn btn-sell" style="padding:2px 8px; font-size:11px;" onclick="event.stopPropagation(); equipUsableItem('${it.id}')">${btnLabel}</button>
             </div>
           </div>
@@ -3696,149 +3915,12 @@ function normalizePlotsArray(arr) {
       }).join('');
 
       bagHtml += `
-        <div class="item-card" style="border:2px dashed #f39c12; background:#fffbeb;" onclick="openShopModal('${shopTargetCat}')">
-          <div class="item-head"><span>➕ ซื้อไอเทมเพิ่ม</span><span class="price-tag">🏪 ร้านค้า</span></div>
-          <div class="item-desc">${bagItems.length === 0 ? 'ยังไม่มีไอเทมหมวดนี้ในกระเป๋า คลิกเพื่อไปซื้อที่ร้านค้า' : 'เปิดร้านค้าเพื่อซื้อไอเทมหมวดนี้ตุนเข้ากระเป๋า'}</div>
+        <div class="item-card" style="border:2px dashed #f97316; background:#fff7ed;" onclick="switchDockMode('shop', '${shopTargetCat}')">
+          <div class="item-head"><span>➕ ซื้อไอเทมเพิ่ม</span><span class="price-tag">🏪 ไปร้านค้า</span></div>
+          <div class="item-desc">${bagItems.length === 0 ? 'ยังไม่มีไอเทมหมวดนี้ในกระเป๋า คลิกเพื่อสลับไปร้านค้า' : 'สลับไปโหมดร้านค้าเพื่อซื้อไอเทมตุนเข้ากระเป๋า'}</div>
         </div>
       `;
       containerEl.innerHTML = bagHtml;
-    }
-
-    function renderShopModal() {
-      const containerEl = document.getElementById('shop-modal-items-container');
-      const coinEl = document.getElementById('shop-modal-coins');
-      if (coinEl) coinEl.textContent = Number(state.coins || 0).toLocaleString();
-      if (!containerEl) return;
-
-      const cat = currentShopModalCat || 'consumables';
-
-      // 1. หมวดขยายเกาะ & อัปเกรด
-      if (cat === 'build') {
-        const plotFull = state.unlockedPlots >= MAX_PLOTS;
-        const curLv = Number(state.houseLevel) || 1;
-        const houseMax = curLv >= MAX_HOUSE_LEVEL;
-        const nextLv = curLv + 1;
-        const getHDef = (lv) => Array.isArray(HOUSE_DEFS)
-          ? (HOUSE_DEFS.find(d => d && d.level === lv) || HOUSE_DEFS[lv])
-          : (HOUSE_DEFS && HOUSE_DEFS[lv]);
-        const curDef = getHDef(curLv) || { name: 'กระท่อมไม้' };
-        const nextDef = getHDef(nextLv) || {};
-        const nextCost = nextDef.cost ?? nextDef.price ?? 0;
-        const reqPlayerLv = nextDef.minLevel || nextDef.reqLevel || 1;
-        const lockByLv = !houseMax && (state.level < reqPlayerLv);
-        const perkText = nextDef.perk || nextDef.desc || 'เพิ่มขนาดและบัฟบ้านให้ดียิ่งขึ้น';
-
-        const unlockedArr = state.plots.slice(0, state.unlockedPlots);
-        const tier0Count = unlockedArr.filter(pl => !pl.soilTier).length;
-        const tier1Count = unlockedArr.filter(pl => pl.soilTier === 1).length;
-        const tier2Count = unlockedArr.filter(pl => pl.soilTier === 2).length;
-        const soilAllMax = tier0Count === 0 && tier1Count === 0;
-        const soilNextName = tier0Count > 0 ? '🌋 ดินภูเขาไฟ (โตไว +35%)' : '✨ ดินทองคำ (โตไว +70% & ติดพืชทอง)';
-        const soilNextCost = tier0Count > 0 ? 25000 : 150000;
-
-        const pTier = Number(state.prestigeDecor) || 0;
-        const prestigeList = [
-          { name: '🐉 รูปปั้นมังกรทองคำคู่', cost: 500000, desc: 'ตั้งมังกรทองคำ 3D ขนาบบ้าน + โตไวทั้งสวน +15%' },
-          { name: '🔮 เสาผลึกสุริยันคู่', cost: 2000000, desc: 'เสาคริสตัลลอยหมุนรอบเกาะ + โตไวทั้งสวน +35%' },
-          { name: '👑 วงแหวนจักรพรรดิแห่งฟาร์ม', cost: 10000000, desc: 'วงแหวนทองคำเหนือปราสาท + โตไวทั้งสวน +60%' }
-        ];
-        const nextPrestige = prestigeList[pTier];
-
-        containerEl.innerHTML = `
-          <div class="item-card" onclick="buyPlotUpgrade()">
-            <div class="item-head"><span>🏡 ขยายแปลงผัก</span><span class="price-tag">${plotFull ? 'เต็ม' : getNextPlotUpgradeCost().toLocaleString() + ' 🪙'}</span></div>
-            <div class="item-desc">ปลดล็อคแปลงปลูกเพิ่ม +1 ช่อง (${state.unlockedPlots}/${MAX_PLOTS})</div>
-          </div>
-          <div class="item-card ${lockByLv ? 'locked' : ''}" onclick="buyHouseUpgrade()">
-            <div class="item-head"><span>🏰 ต่อเติมบ้าน (Lv.${curLv}/${MAX_HOUSE_LEVEL})</span><span class="price-tag">${houseMax ? 'สูงสุด' : nextCost.toLocaleString() + ' 🪙'}</span></div>
-            <div class="item-desc">${houseMax ? `✨ ระดับสูงสุด: ${curDef.name}` : `ถัดไป: <b>${nextDef.name || 'Lv.' + nextLv}</b> • ${perkText}`}</div>
-            <div class="item-foot"><span class="own-tag">ปัจจุบัน: ${curDef.name}</span>${!houseMax && reqPlayerLv > 1 ? `<span class="${lockByLv ? 'lock-lv-tag' : 'own-tag'}">${lockByLv ? '🔒 ต้องตัวละคร Lv.' + reqPlayerLv : '✅ Lv.' + reqPlayerLv + '+'}</span>` : ''}</div>
-          </div>
-          <div class="item-card" onclick="buySoilUpgrade()">
-            <div class="item-head"><span>🌋 อัปเกรดเกรดดิน (ทีละแปลง)</span><span class="price-tag">${soilAllMax ? 'เต็มทุกแปลง' : soilNextCost.toLocaleString() + ' 🪙'}</span></div>
-            <div class="item-desc">${soilAllMax ? '✨ แปลงที่ปลดล็อคทั้งหมดเป็นดินทองคำระดับสูงสุดแล้ว!' : `อัปเกรด 1 แปลงเป็น <b>${soilNextName}</b>`}</div>
-            <div class="item-foot"><span class="own-tag">ภูเขาไฟ: ${tier1Count} | ทองคำ: ${tier2Count}/${state.unlockedPlots}</span></div>
-          </div>
-          <div class="item-card" onclick="buyPrestigeMonument()">
-            <div class="item-head"><span>👑 อนุสาวรีย์มหาเศรษฐี (${pTier}/3)</span><span class="price-tag">${!nextPrestige ? 'สูงสุด' : nextPrestige.cost.toLocaleString() + ' 🪙'}</span></div>
-            <div class="item-desc">${!nextPrestige ? '✨ ครอบครองสิ่งปลูกสร้างเกียรติยศครบทุกชิ้นแล้ว!' : `ถัดไป: <b>${nextPrestige.name}</b> • ${nextPrestige.desc}`}</div>
-          </div>
-        `;
-        return;
-      }
-
-      // 2. หมวดไข่ & กาชาสัตว์เลี้ยง
-      if (cat === 'pets') {
-        const eggItems = state.shopItems.filter(it => it.active && it.category === 'pet_egg');
-        const eggHtml = eggItems.map(it => {
-          const unlockedLv = canAffordLevel(it);
-          const minLv = Math.max(1, Number(it.minLevel) || 1);
-          const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
-          return `
-            <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyAndHatchEgg('${it.id}')">
-              <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
-              <div class="item-desc">${it.desc}</div>
-              <div class="item-foot"><span class="own-tag">สัตว์เลี้ยง: ${state.pets.length}/4</span>${lvBadge}</div>
-            </div>
-          `;
-        }).join('');
-
-        containerEl.innerHTML = eggHtml + `
-          <div class="item-card" style="border:2px solid #38bdf8;background:linear-gradient(135deg,#f0f9ff,#e0f2fe);" onclick="rollPetGacha('normal')">
-            <div class="item-head"><span>🥚 ตู้สุ่มไข่มาตรฐาน</span><span class="price-tag">15,000 🪙</span></div>
-            <div class="item-desc">ลุ้นรับ 🐔ไก่ 🦆เป็ด 🐇กระต่าย 🐸กบ 🐕หมา 🐝ผึ้ง 🦉นกฮูก (ตัวซ้ำ = +1 Lv & คืนเงิน 30%)</div>
-            <div class="item-foot"><span style="font-size:11px;color:#0284c7;font-weight:700;">🎲 คลิกสุ่มไข่ 1 ฟอง</span></div>
-          </div>
-          <div class="item-card" style="border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#fef3c7);" onclick="rollPetGacha('legendary')">
-            <div class="item-head"><span>🔮 ตู้สุ่มไข่เทพในตำนาน</span><span class="price-tag">120,000 🪙</span></div>
-            <div class="item-desc">ลุ้นระดับเทพ <b>🐢เต่ามรกต 🐉มังกร 🔥ฟีนิกซ์ 🦄ยูนิคอร์น 🦊จิ้งจอกเก้าหาง</b>!</div>
-            <div class="item-foot"><span style="font-size:11px;color:#b45309;font-weight:700;">✨ การันตี Rare+ (ตัวซ้ำ = +2 Lv!)</span></div>
-          </div>
-        `;
-        return;
-      }
-
-      // 3. หมวดป้องกัน
-      if (cat === 'defense') {
-        const items = state.shopItems.filter(it => it.active && it.category === 'defense');
-        containerEl.innerHTML = items.map(it => {
-          const unlockedLv = canAffordLevel(it);
-          const minLv = Math.max(1, Number(it.minLevel) || 1);
-          const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
-          return `
-            <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyDefenseItem('${it.id}')">
-              <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
-              <div class="item-desc">${it.desc}</div>
-              <div class="item-foot">${lvBadge}<span class="own-tag">คลิกซื้อทันที</span></div>
-            </div>
-          `;
-        }).join('');
-        return;
-      }
-
-      // 4. หมวดอุปกรณ์ & ยา (weed, tool) และ หมวดแกล้งเพื่อน (prank) -> ซื้อเข้ากระเป๋า
-      const targetCategories = cat === 'prank' ? ['prank'] : ['weed', 'tool'];
-      const items = state.shopItems.filter(it => it.active && targetCategories.includes(it.category));
-      containerEl.innerHTML = items.map(it => {
-        const ownedQty = state.items[it.id] || 0;
-        const unlockedLv = canAffordLevel(it);
-        const minLv = Math.max(1, Number(it.minLevel) || 1);
-        const alreadyOwnedPerm = it.permanent && ownedQty > 0;
-        const btnLabel = !unlockedLv
-          ? `🔒 Lv.${minLv}`
-          : (alreadyOwnedPerm ? '✅ มีแล้ว' : `🛒 ซื้อ (${it.buyPrice.toLocaleString()} 🪙)`);
-
-        return `
-          <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyItemToBag('${it.id}')">
-            <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${ownedQty > 0 ? 'ในกระเป๋า: ' + ownedQty : ''}</span></div>
-            <div class="item-desc">${it.desc}</div>
-            <div class="item-foot">
-              <span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span>
-              <button class="btn btn-sell" style="padding:3px 9px; font-size:11px; ${alreadyOwnedPerm ? 'opacity:0.6;' : ''}" onclick="event.stopPropagation(); buyItemToBag('${it.id}')">${btnLabel}</button>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
   function rollPetGacha(tier) {
     const isLeg = tier === 'legendary';
