@@ -47,8 +47,15 @@
         adminDeleteShopItem: (t, id) => ['rpc_admin_delete_shop_item', { p_token: t, p_item_id: String(id || '') }],
         adminCreateCoupons: (t, cfg) => ['rpc_admin_create_coupons', { p_token: t, p_cfg: safeJson(cfg, {}) }],
         adminToggleCoupon: (t, code) => ['rpc_admin_toggle_coupon', { p_token: t, p_code: String(code || '') }],
-        adminGrantCustomTitle: (t, uid, title) => ['rpc_admin_grant_custom_title', { p_token: t, p_user_id: String(uid || ''), p_custom_title: title || '' }]
-      };
+        adminGrantCustomTitle: (t, uid, title) => ['rpc_admin_grant_custom_title', { p_token: t, p_user_id: String(uid || ''), p_custom_title: title || '' }],
+        adminCreateEvent: (t, cfg) => ['rpc_admin_create_event', { p_token: t, p_cfg: safeJson(cfg, {}) }],
+        adminEndEvent: (t, eid) => ['rpc_admin_end_event', { p_token: t, p_event_id: String(eid || '') }],
+        getEventStatus: (t) => ['rpc_get_event_status', { p_token: t }],
+        joinEvent: (t, eid) => ['rpc_join_event', { p_token: t, p_event_id: String(eid || '') }],
+        recordEventProgress: (t, act, item, qty) => ['rpc_record_event_progress', { p_token: t, p_action_type: act, p_item_id: String(item || ''), p_qty: Number(qty) || 1 }],
+        claimEventReward: (t, eid) => ['rpc_claim_event_reward', { p_token: t, p_event_id: String(eid || '') }]
+      }; 
+
 
       function createRunner(onSuccess, onFailure) {
         return new Proxy({}, {
@@ -4735,7 +4742,7 @@ function renderShopDock() {
         state.inventory[invKey] = (state.inventory[invKey] || 0) + qty;
         const baseXp = Math.max(10, Math.round((seed.growSec || 5) * 2.5));
         const xpGain = applyHouseXpBonus(baseXp);
-
+        const harvestedCropId = p.crop;
         const shouldLock = p.pendingLockPlot;
           p.crop = null; p.progress = 0; p.ready = false; p.mulched = false; p.isGold = false; p.fertilizers = [];
           p.pendingLockPlot = false;
@@ -4743,6 +4750,7 @@ function renderShopDock() {
           p.fertSpeed = 0;
         closePlotInspector();
         addPlayerXP(xpGain);
+        if (typeof recordEventProgress === 'function') recordEventProgress('harvest_any', harvestedCropId, qty);
         SFX.playChime();
         showFloatingText(shouldLock ? `+${qty} ${seed.icon} (+${xpGain} XP) ☣️ พักดิน 10 นาที` : `+${qty} ${seed.icon} (+${xpGain} XP)`, '#55efc4', sp.x, sp.y);
         syncPlotsVisual();
@@ -5603,6 +5611,7 @@ function openFriendsModal() {
             state.stats.quizCorrect += 1; state.stats.quizStreak += 1;
             const bonusXp = 25 + Math.min(25, state.stats.quizStreak * 3);
             addPlayerXP(bonusXp);
+            if (typeof recordEventProgress === 'function') recordEventProgress('quiz_correct', '', 1);
             antBulbMat.color.setHex(0x00ff88);
             SFX.playCoin();
             showFloatingText(`🤖 ตอบถูก! รดน้ำโตไว x1.5 นาน ${buffSec} วิ (+${bonusXp} XP)`, '#55efc4');
@@ -9378,6 +9387,7 @@ const FISH_CATALOG = [
     }
 
     syncFishingStatsAndTitles();
+    if (typeof recordEventProgress === 'function') recordEventProgress('fish_any', fish.id, 1);
     if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
     if (typeof showFloatingText === 'function') {
       showFloatingText(`🎣 ตกได้ ${isKing ? '👑 ' : ''}${fish.icon} ${fish.name} (${weight} กก.)!`, isKing ? '#fbbf24' : '#34d399');
@@ -10225,6 +10235,769 @@ const FISH_CATALOG = [
 
   setTimeout(init3DWellFishing, 700);
 })();
+
+  // ============================================================================
+// 🏆 ADMIN EVENT SYSTEM, LIVE TRACKER & WINNER ANNOUNCEMENT BANNER
+// ============================================================================
+(function initPkFarmEventSystem() {
+  const evState = {
+    currentEvent: null,
+    leaderboard: [],
+    coopTotal: 0,
+    myEntry: null,
+    serverOffsetMs: 0,
+    draftRewards: {
+      rank1: [{ type: 'COIN', qty: 50000, label: '🪙 50,000 เหรียญ' }],
+      rank2: [{ type: 'COIN', qty: 25000, label: '🪙 25,000 เหรียญ' }],
+      rank3: [{ type: 'COIN', qty: 10000, label: '🪙 10,000 เหรียญ' }],
+      participant: [{ type: 'COIN', qty: 3000, label: '🪙 3,000 เหรียญ' }]
+    },
+    endTriggeredForId: null
+  };
+
+  // 1. สร้าง Style และหน้าต่าง UI สำหรับผู้เล่น + แบนเนอร์ประกาศแชมป์
+  const styleEl = document.createElement('style');
+  styleEl.textContent = `
+    #pk-event-hud {
+      position: fixed; top: 64px; left: 12px; z-index: 880;
+      background: linear-gradient(135deg, rgba(30,27,75,0.92), rgba(76,29,149,0.92));
+      border: 2px solid rgba(251,191,36,0.75); border-radius: 14px;
+      padding: 8px 12px; color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px); max-width: 290px; cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    #pk-event-hud:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(251,191,36,0.3); }
+    #pk-event-hud.hidden { display: none !important; }
+    .ev-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 800; color: #fde68a; }
+    .ev-hud-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+    .ev-hud-timer { background: rgba(0,0,0,0.38); padding: 2px 7px; border-radius: 8px; font-family: monospace; color: #34d399; font-size: 12px; }
+    .ev-hud-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11.5px; }
+    .ev-hud-btn { background: linear-gradient(135deg, #f59e0b, #d97706); border: none; border-radius: 8px; color: #fff; font-weight: 800; font-size: 11.5px; padding: 4px 10px; cursor: pointer; }
+    .ev-hud-btn.claim { background: linear-gradient(135deg, #10b981, #059669); animation: evPulse 1.3s infinite; }
+    @keyframes evPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    .ev-winner-card {
+      background: linear-gradient(160deg, #1e1b4b 0%, #311042 55%, #4c1d95 100%) !important;
+      border: 3px solid #fbbf24 !important; color: #fff !important; text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.6), 0 0 35px rgba(251,191,36,0.45) !important;
+    }
+    .ev-podium-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; text-align: left; }
+    .ev-podium-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .ev-podium-row.r1 { background: linear-gradient(135deg, rgba(251,191,36,0.32), rgba(217,119,6,0.28)); border-color: #fbbf24; }
+    .ev-podium-row.r2 { background: linear-gradient(135deg, rgba(226,232,240,0.24), rgba(148,163,184,0.22)); border-color: #cbd5e1; }
+    .ev-podium-row.r3 { background: linear-gradient(135deg, rgba(217,119,6,0.24), rgba(146,64,14,0.22)); border-color: #d97706; }
+    .ev-rw-chip { display: inline-flex; align-items: center; gap: 5px; background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; margin: 2px; }
+    .ev-rw-chip button { background: none; border: none; color: #ef4444; font-weight: 900; cursor: pointer; padding: 0 2px; }
+  `;
+  document.head.appendChild(styleEl);
+
+  const hudEl = document.createElement('div');
+  hudEl.id = 'pk-event-hud';
+  hudEl.className = 'hidden';
+  hudEl.onclick = () => openEventPlayerModal();
+  document.body.appendChild(hudEl);
+
+  const modalsWrap = document.createElement('div');
+  modalsWrap.innerHTML = `
+    <!-- PLAYER EVENT MODAL -->
+    <div class="modal-backdrop" id="event-player-modal-backdrop" style="z-index:1150;">
+      <div class="glass modal-box wide" style="max-width:560px;">
+        <div class="modal-header">
+          <h2 class="modal-title" id="ev-modal-title">🏆 กิจกรรมพิเศษ</h2>
+          <button class="btn btn-save" onclick="closeModal('event-player-modal-backdrop')">ปิด</button>
+        </div>
+        <div id="ev-player-modal-body" style="max-height:74vh; overflow-y:auto; padding-right:4px;"></div>
+      </div>
+    </div>
+
+    <!-- WINNER ANNOUNCEMENT BANNER MODAL -->
+    <div class="modal-backdrop" id="event-winner-modal-backdrop" style="z-index:1250;">
+      <div class="glass modal-box ev-winner-card" style="max-width:480px;">
+        <div style="font-size:38px; line-height:1.1; margin-bottom:4px;">🎊🏆🎊</div>
+        <h2 style="margin:0; font-size:21px; color:#fde047;">ประกาศผลผู้ชนะกิจกรรม!</h2>
+        <div id="ev-winner-event-name" style="font-size:14px; color:#e9d5ff; margin-top:4px; font-weight:700;"></div>
+        <div class="ev-podium-list" id="ev-winner-podium"></div>
+        <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
+          <button class="btn btn-coupon" style="flex:1; font-weight:800;" onclick="closeModal('event-winner-modal-backdrop'); openEventPlayerModal();">🎁 ดูอันดับ & รับรางวัล</button>
+          <button class="btn btn-save" onclick="closeModal('event-winner-modal-backdrop')">ปิด</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modalsWrap);
+
+  // 2. แทรกแท็บ "🏆 จัดอีเวนต์" เข้าไปในหน้าต่าง Admin Panel เดิม
+  function injectAdminEventTab() {
+    const adminBackdrop = document.getElementById('admin-modal-backdrop');
+    if (!adminBackdrop || document.getElementById('adm-t-5')) return;
+    const tabsBar = adminBackdrop.querySelector('.auth-tabs');
+    const modalBox = adminBackdrop.querySelector('.modal-box');
+    if (!tabsBar || !modalBox) return;
+
+    const tabBtn = document.createElement('button');
+    tabBtn.className = 'tab-btn';
+    tabBtn.id = 'adm-t-5';
+    tabBtn.textContent = '🏆 จัดอีเวนต์';
+    tabBtn.onclick = () => window.switchAdminTab(5);
+    tabsBar.appendChild(tabBtn);
+
+    const panel = document.createElement('div');
+    panel.id = 'adm-p-5';
+    panel.className = 'hidden';
+    panel.innerHTML = `
+      <div id="adm-ev-live-box" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:10px 12px; margin-bottom:12px;">
+        <div style="font-size:12.5px; color:#64748b;">กำลังโหลดสถานะอีเวนต์...</div>
+      </div>
+
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+        <div style="font-weight:800; font-size:13.5px; color:#1e293b; margin-bottom:8px;">✨ สร้างอีเวนต์ใหม่ (เทมเพลตด่วน)</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="btn btn-social" style="font-size:11.5px; padding:4px 9px;" onclick="applyEventTemplate('fish_rank')">🎣 แข่งตกปลา (15 นาที)</button>
+          <button type="button" class="btn btn-social" style="font-size:11.5px; padding:4px 9px;" onclick="applyEventTemplate('harvest_goal')">🌾 ภารกิจปลูกผัก (20 นาที)</button>
+          <button type="button" class="btn btn-social" style="font-size:11.5px; padding:4px 9px;" onclick="applyEventTemplate('quiz_rank')">🤖 ศึกตอบคำถาม (10 นาที)</button>
+          <button type="button" class="btn btn-social" style="font-size:11.5px; padding:4px 9px;" onclick="applyEventTemplate('coop_harvest')">🤝 ร่วมแรงปลูกผักทั้งเกาะ (30 นาที)</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:700;">ชื่ออีเวนต์</label>
+            <input id="adm-ev-title" value="🎣 ศึกเจ้าแห่งบ่อตกปลา" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;" />
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700;">รูปแบบกติกา</label>
+            <select id="adm-ev-mode" onchange="renderAdminRewardBuilder()" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;">
+              <option value="leaderboard">🏆 แข่งจัดอันดับ (อันดับ 1-3 + ผู้เข้าร่วม)</option>
+              <option value="milestone">🎯 ทำภารกิจให้ครบเป้า (ทุกคนที่ครบได้รางวัล)</option>
+              <option value="coop">🤝 ร่วมมือกันทั้งเซิร์ฟเวอร์ (ช่วยกันทำยอดรวม)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label style="font-size:11.5px; font-weight:700;">คำอธิบาย / กติกาเพิ่มเติม</label>
+          <input id="adm-ev-desc" value="กดเข้าร่วมแล้วตกปลาให้ได้มากที่สุดภายในเวลาที่กำหนด!" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;" />
+        </div>
+
+        <div style="display:grid; grid-template-columns:1.3fr 1fr 0.8fr 0.8fr; gap:8px; margin-bottom:10px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:700;">ประเภทภารกิจ</label>
+            <select id="adm-ev-action" onchange="toggleAdminEventTargetItem()" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;">
+              <option value="fish_any">🎣 ตกปลา (ทุกชนิด)</option>
+              <option value="fish_specific">🐟 ตกปลาที่กำหนด (ระบุชนิดปลา)</option>
+              <option value="harvest_any">🌾 เก็บเกี่ยวพืช (ทุกชนิด)</option>
+              <option value="harvest_specific">🌱 เก็บเกี่ยวพืชที่กำหนด (ระบุชนิดพืช)</option>
+              <option value="quiz_correct">🤖 ตอบคำถามหุ่นยนต์ถูกต้อง</option>
+            </select>
+          </div>
+          <div id="adm-ev-item-wrap" class="hidden">
+            <label style="font-size:11.5px; font-weight:700;">ชนิดปลา / พืชเป้าหมาย</label>
+            <select id="adm-ev-target-item" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;"></select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700;">เป้าหมาย (จำนวน)</label>
+            <input id="adm-ev-qty" type="number" min="1" value="10" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;" />
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700;">ระยะเวลา (นาที)</label>
+            <input id="adm-ev-mins" type="number" min="1" max="1440" value="15" style="width:100%; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1;" />
+          </div>
+        </div>
+
+        <div style="background:#f1f5f9; border-radius:10px; padding:10px; margin-bottom:10px;">
+          <div style="font-weight:800; font-size:12.5px; color:#0f172a; margin-bottom:6px;">🎁 กำหนดชุดของรางวัล (ใส่ได้หลายอย่างพร้อมกัน)</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <select id="adm-rw-tier" style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px;">
+              <option value="rank1">🥇 อันดับ 1</option>
+              <option value="rank2">🥈 อันดับ 2</option>
+              <option value="rank3">🥉 อันดับ 3</option>
+              <option value="participant">🎖️ ผู้เข้าร่วม / ผ่านเป้า</option>
+            </select>
+            <select id="adm-rw-type" onchange="toggleAdminRewardInput()" style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px;">
+              <option value="COIN">🪙 เหรียญ</option>
+              <option value="ITEM">🎁 ไอเทมในเกม</option>
+              <option value="TITLE">👑 ฉายาพิเศษ</option>
+            </select>
+            <select id="adm-rw-item-sel" class="hidden" style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px; max-width:170px;"></select>
+            <input id="adm-rw-title-inp" class="hidden" placeholder="พิมพ์ชื่อฉายา เช่น 🎣 เซียนเบ็ดทอง" style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px; width:175px;" />
+            <input id="adm-rw-qty" type="number" min="1" value="10000" style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px; width:90px;" />
+            <button type="button" class="btn btn-coupon" style="padding:5px 10px; font-size:12px;" onclick="addAdminEventReward()">+ เพิ่มรางวัล</button>
+          </div>
+          <div id="adm-ev-rewards-preview" style="font-size:12px;"></div>
+        </div>
+
+        <button type="button" class="btn btn-rank" style="width:100%; font-size:14px; font-weight:800; padding:9px;" onclick="submitCreateEventAdmin()">🚀 เปิดอีเวนต์และประกาศให้ทุกคนทราบทันที</button>
+      </div>
+    `;
+    modalBox.appendChild(panel);
+
+    if (typeof window.switchAdminTab === 'function') {
+      const origSwitch = window.switchAdminTab;
+      window.switchAdminTab = function(n) {
+        [1, 2, 3, 4, 5].forEach(i => {
+          const t = document.getElementById('adm-t-' + i);
+          const p = document.getElementById('adm-p-' + i);
+          if (t) t.classList.toggle('active', i === n);
+          if (p) p.classList.toggle('hidden', i !== n);
+        });
+        if (n === 5) {
+          populateAdminEventSelectors();
+          renderAdminRewardBuilder();
+          fetchEventStatus();
+        } else if (n <= 4) {
+          origSwitch.apply(this, arguments);
+        }
+      };
+    }
+  }
+
+  function getKnownFishOptions() {
+    const fallback = [
+      { id: 'tilapia', icon: '🐟', name: 'ปลานิล' },
+      { id: 'catfish', icon: '🐡', name: 'ปลาดุก' },
+      { id: 'carp', icon: '🐠', name: 'ปลาคาร์ป' },
+      { id: 'snakehead', icon: '🐍', name: 'ปลาช่อน' },
+      { id: 'salmon', icon: '🍣', name: 'ปลาแซลมอน' },
+      { id: 'tuna', icon: '🐟', name: 'ปลาทูน่า' },
+      { id: 'koi', icon: '🎏', name: 'ปลาคราฟจักรพรรดิ' },
+      { id: 'arowana', icon: '🐉', name: 'ปลามังกรทอง' },
+      { id: 'shark', icon: '🦈', name: 'ปลาฉลามขาว' },
+      { id: 'whale', icon: '🐋', name: 'วาฬสีน้ำเงิน' }
+    ];
+    if (Array.isArray(window.FISH_DEFS) && window.FISH_DEFS.length) return window.FISH_DEFS;
+    return fallback;
+  }
+
+  function populateAdminEventSelectors() {
+    const rwItemSel = document.getElementById('adm-rw-item-sel');
+    if (rwItemSel) {
+      const items = (state.shopItems || []).filter(x => x && x.id !== 'fishing_price_config');
+      rwItemSel.innerHTML = items.map(it => `<option value="${it.id}">${it.icon || '📦'} ${escapeHtml(it.name)}</option>`).join('');
+    }
+    toggleAdminEventTargetItem();
+  }
+
+  window.toggleAdminEventTargetItem = function() {
+    const act = document.getElementById('adm-ev-action')?.value || 'fish_any';
+    const wrap = document.getElementById('adm-ev-item-wrap');
+    const sel = document.getElementById('adm-ev-target-item');
+    if (!wrap || !sel) return;
+    if (act === 'fish_specific') {
+      wrap.classList.remove('hidden');
+      sel.innerHTML = getKnownFishOptions().map(f => `<option value="${f.id}">${f.icon || '🐟'} ${escapeHtml(f.name)}</option>`).join('');
+    } else if (act === 'harvest_specific') {
+      wrap.classList.remove('hidden');
+      const seeds = (state.shopItems || []).filter(x => x && x.category === 'seed');
+      sel.innerHTML = seeds.map(s => `<option value="${s.id}">${s.icon || '🌱'} ${escapeHtml(s.name)}</option>`).join('');
+    } else {
+      wrap.classList.add('hidden');
+    }
+  };
+
+  window.toggleAdminRewardInput = function() {
+    const type = document.getElementById('adm-rw-type')?.value || 'COIN';
+    const itemSel = document.getElementById('adm-rw-item-sel');
+    const titleInp = document.getElementById('adm-rw-title-inp');
+    const qtyInp = document.getElementById('adm-rw-qty');
+    if (!itemSel || !titleInp || !qtyInp) return;
+    itemSel.classList.toggle('hidden', type !== 'ITEM');
+    titleInp.classList.toggle('hidden', type !== 'TITLE');
+    qtyInp.classList.toggle('hidden', type === 'TITLE');
+    if (type === 'COIN') qtyInp.value = 10000;
+    if (type === 'ITEM') qtyInp.value = 1;
+  };
+
+  window.applyEventTemplate = function(tpl) {
+    if (tpl === 'fish_rank') {
+      document.getElementById('adm-ev-title').value = '🎣 ศึกเจ้าแห่งบ่อตกปลา';
+      document.getElementById('adm-ev-desc').value = 'กดเข้าร่วมแล้วตกปลาให้ได้มากที่สุดภายใน 15 นาที!';
+      document.getElementById('adm-ev-mode').value = 'leaderboard';
+      document.getElementById('adm-ev-action').value = 'fish_any';
+      document.getElementById('adm-ev-qty').value = 10;
+      document.getElementById('adm-ev-mins').value = 15;
+    } else if (tpl === 'harvest_goal') {
+      document.getElementById('adm-ev-title').value = '🌾 มหกรรมเก็บเกี่ยวผลผลิต';
+      document.getElementById('adm-ev-desc').value = 'เก็บเกี่ยวพืชให้ครบเป้าหมาย รับของรางวัลทันที!';
+      document.getElementById('adm-ev-mode').value = 'milestone';
+      document.getElementById('adm-ev-action').value = 'harvest_any';
+      document.getElementById('adm-ev-qty').value = 15;
+      document.getElementById('adm-ev-mins').value = 20;
+    } else if (tpl === 'quiz_rank') {
+      document.getElementById('adm-ev-title').value = '🤖 ศึกอัจฉริยะหุ่นยนต์คณิตศาสตร์';
+      document.getElementById('adm-ev-desc').value = 'ตอบคำถามหุ่นยนต์ให้ถูกต้องมากที่สุด!';
+      document.getElementById('adm-ev-mode').value = 'leaderboard';
+      document.getElementById('adm-ev-action').value = 'quiz_correct';
+      document.getElementById('adm-ev-qty').value = 5;
+      document.getElementById('adm-ev-mins').value = 10;
+    } else if (tpl === 'coop_harvest') {
+      document.getElementById('adm-ev-title').value = '🤝 ร่วมแรงร่วมใจเก็บเกี่ยวทั้งเกาะ';
+      document.getElementById('adm-ev-desc').value = 'ช่วยกันเก็บเกี่ยวผลผลิตทั้งห้องให้ถึงเป้าหมาย รับรางวัลยกห้อง!';
+      document.getElementById('adm-ev-mode').value = 'coop';
+      document.getElementById('adm-ev-action').value = 'harvest_any';
+      document.getElementById('adm-ev-qty').value = 100;
+      document.getElementById('adm-ev-mins').value = 30;
+    }
+    toggleAdminEventTargetItem();
+    renderAdminRewardBuilder();
+  };
+
+  window.addAdminEventReward = function() {
+    const mode = document.getElementById('adm-ev-mode')?.value || 'leaderboard';
+    const tier = mode === 'leaderboard' ? (document.getElementById('adm-rw-tier')?.value || 'rank1') : 'participant';
+    const type = document.getElementById('adm-rw-type')?.value || 'COIN';
+    const qty = Math.max(1, Number(document.getElementById('adm-rw-qty')?.value) || 1);
+
+    if (type === 'COIN') {
+      evState.draftRewards[tier].push({ type: 'COIN', qty, label: `🪙 ${qty.toLocaleString()} เหรียญ` });
+    } else if (type === 'ITEM') {
+      const sel = document.getElementById('adm-rw-item-sel');
+      const itemId = sel?.value || '';
+      const itemObj = (state.shopItems || []).find(x => x.id === itemId);
+      if (!itemId || !itemObj) return;
+      evState.draftRewards[tier].push({ type: 'ITEM', id: itemId, qty, label: `${itemObj.icon || '📦'} ${itemObj.name} x${qty}` });
+    } else if (type === 'TITLE') {
+      const titleTxt = (document.getElementById('adm-rw-title-inp')?.value || '').trim();
+      if (!titleTxt) return showFloatingText('กรุณาพิมพ์ชื่อฉายาก่อนครับ', '#ff5e57');
+      evState.draftRewards[tier].push({ type: 'TITLE', id: titleTxt, qty: 1, label: `👑 ฉายา "${titleTxt}"` });
+      document.getElementById('adm-rw-title-inp').value = '';
+    }
+    renderAdminRewardBuilder();
+  };
+
+  window.removeAdminEventReward = function(tier, idx) {
+    if (Array.isArray(evState.draftRewards[tier])) {
+      evState.draftRewards[tier].splice(idx, 1);
+      renderAdminRewardBuilder();
+    }
+  };
+
+  window.renderAdminRewardBuilder = function() {
+    const box = document.getElementById('adm-ev-rewards-preview');
+    const tierSel = document.getElementById('adm-rw-tier');
+    const mode = document.getElementById('adm-ev-mode')?.value || 'leaderboard';
+    if (!box) return;
+    if (tierSel) tierSel.classList.toggle('hidden', mode !== 'leaderboard');
+
+    const tiers = mode === 'leaderboard'
+      ? [['rank1', '🥇 อันดับ 1'], ['rank2', '🥈 อันดับ 2'], ['rank3', '🥉 อันดับ 3'], ['participant', '🎖️ ผู้เข้าร่วมที่มีคะแนน']]
+      : [['participant', '🎯 รางวัลเมื่อทำสำเร็จ']];
+
+    box.innerHTML = tiers.map(([k, title]) => {
+      const list = evState.draftRewards[k] || [];
+      const chips = list.length
+        ? list.map((r, i) => `<span class="ev-rw-chip">${escapeHtml(r.label)} <button type="button" onclick="removeAdminEventReward('${k}', ${i})">×</button></span>`).join('')
+        : '<span style="color:#94a3b8; font-size:11px;">(ยังไม่กำหนดรางวัล)</span>';
+      return `<div style="margin-bottom:4px;"><strong>${title}:</strong> ${chips}</div>`;
+    }).join('');
+  };
+
+  window.submitCreateEventAdmin = function() {
+    if (!isAppsScript) return;
+    const cfg = {
+      title: document.getElementById('adm-ev-title').value.trim(),
+      description: document.getElementById('adm-ev-desc').value.trim(),
+      eventMode: document.getElementById('adm-ev-mode').value,
+      actionType: document.getElementById('adm-ev-action').value,
+      targetItemId: document.getElementById('adm-ev-target-item')?.value || '',
+      targetQty: Number(document.getElementById('adm-ev-qty').value) || 10,
+      durationMinutes: Number(document.getElementById('adm-ev-mins').value) || 15,
+      rewardsConfig: evState.draftRewards
+    };
+    if (!cfg.title) return showFloatingText('กรุณากรอกชื่ออีเวนต์', '#ff5e57');
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success) {
+        SFX.playChime();
+        showFloatingText('🚀 เปิดอีเวนต์และประกาศให้ทุกคนทราบแล้ว!', '#55efc4');
+        fetchEventStatus();
+      } else {
+        showFloatingText((res && res.message) || 'สร้างอีเวนต์ไม่สำเร็จ', '#ff5e57');
+      }
+    }).adminCreateEvent(state.token, cfg);
+  };
+
+  window.endEventNowAdmin = function(eventId) {
+    if (!isAppsScript || !eventId) return;
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success) {
+        SFX.playChime();
+        showFloatingText('🏁 จบกิจกรรมและประกาศชื่อผู้ชนะแล้ว!', '#ffeaa7');
+        fetchEventStatus();
+      }
+    }).adminEndEvent(state.token, eventId);
+  };
+
+  function renderAdminLiveEventBox() {
+    const box = document.getElementById('adm-ev-live-box');
+    if (!box) return;
+    const ev = evState.currentEvent;
+    if (!ev) {
+      box.innerHTML = '<div style="font-size:12.5px; color:#64748b;">ยังไม่มีอีเวนต์ในระบบ ตั้งค่าด้านล่างแล้วกดเปิดได้เลยครับ</div>';
+      return;
+    }
+    const isAct = ev.status === 'ACTIVE';
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div>
+          <span style="background:${isAct ? '#10b981' : '#64748b'}; color:#fff; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800;">
+            ${isAct ? '🟢 กำลังเปิดแข่งขัน' : '🏁 จบแล้ว'}
+          </span>
+          <strong style="margin-left:6px; font-size:13.5px;">${escapeHtml(ev.title)}</strong>
+          <div style="font-size:11.5px; color:#475569; margin-top:3px;">
+            ผู้เข้าร่วม: <strong>${evState.leaderboard.length}</strong> คน • เป้าหมาย: <strong>${ev.target_qty}</strong>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-save" style="padding:5px 9px; font-size:11.5px;" onclick="fetchEventStatus()">🔄 รีเฟรช</button>
+          ${isAct ? `<button type="button" class="btn btn-danger" style="padding:5px 10px; font-size:11.5px;" onclick="endEventNowAdmin('${ev.id}')">🛑 จบอีเวนต์ & ประกาศแชมป์</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // 3. ระบบดึงสถานะอีเวนต์ + นับถอยหลัง + แบนเนอร์ประกาศผู้ชนะ
+  window.fetchEventStatus = function() {
+    if (!state.loggedIn || !isAppsScript || !state.token) return;
+    google.script.run.withSuccessHandler(res => {
+      if (!res || !res.success) return;
+      const prevEv = evState.currentEvent;
+      evState.currentEvent = res.event || null;
+      evState.leaderboard = Array.isArray(res.leaderboard) ? res.leaderboard : [];
+      evState.coopTotal = Number(res.coopTotal) || 0;
+      evState.myEntry = res.myEntry || null;
+      if (res.serverNow) {
+        evState.serverOffsetMs = new Date(res.serverNow).getTime() - Date.now();
+      }
+      renderAdminLiveEventBox();
+      updateEventHud();
+
+      const modalOpen = document.getElementById('event-player-modal-backdrop')?.classList.contains('open');
+      if (modalOpen) renderEventPlayerModal();
+
+      // ตรวจสอบว่าอีเวนต์เพิ่งจบลงหรือไม่ -> เด้งป้ายประกาศชื่อผู้ชนะทันที (รวมถึงคนที่เพิ่งล็อกอินเข้ามา)
+      const ev = evState.currentEvent;
+      if (ev && ev.status === 'ENDED') {
+        const seenKey = 'pk_farm3d_seen_winner_' + ev.id;
+        const justFinished = prevEv && prevEv.id === ev.id && prevEv.status === 'ACTIVE';
+        if (justFinished || !localStorage.getItem(seenKey)) {
+          localStorage.setItem(seenKey, '1');
+          showWinnerAnnouncementBanner(ev);
+        }
+      }
+    }).getEventStatus(state.token);
+  };
+
+  function getRemainingSeconds(ev) {
+    if (!ev || ev.status !== 'ACTIVE') return 0;
+    const nowServer = Date.now() + evState.serverOffsetMs;
+    const endMs = new Date(ev.end_at).getTime();
+    return Math.max(0, Math.floor((endMs - nowServer) / 1000));
+  }
+
+  function formatCountdown(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function canClaimEventReward(ev, my, coopTotal) {
+    if (!ev || !my || my.claimed || Number(my.score) <= 0) return false;
+    if (ev.event_mode === 'milestone') return Number(my.score) >= Number(ev.target_qty);
+    if (ev.event_mode === 'coop') return Number(coopTotal) >= Number(ev.target_qty);
+    return ev.status === 'ENDED';
+  }
+
+  function updateEventHud() {
+    const ev = evState.currentEvent;
+    if (!state.loggedIn || !ev) {
+      hudEl.classList.add('hidden');
+      return;
+    }
+    const rem = getRemainingSeconds(ev);
+    const my = evState.myEntry;
+    const claimable = canClaimEventReward(ev, my, evState.coopTotal);
+
+    // ถ้าอีเวนต์จบเกิน 2 ชั่วโมงแล้ว และไม่มีรางวัลค้างรับ ให้ซ่อนป้ายมุมจอ
+    const endedAgeMs = ev.status === 'ENDED' ? (Date.now() - new Date(ev.end_at).getTime()) : 0;
+    if (ev.status === 'ENDED' && !claimable && endedAgeMs > 2 * 60 * 60 * 1000) {
+      hudEl.classList.add('hidden');
+      return;
+    }
+
+    hudEl.classList.remove('hidden');
+    let rightTag = ev.status === 'ACTIVE' ? `<span class="ev-hud-timer">⏳ ${formatCountdown(rem)}</span>` : `<span class="ev-hud-timer" style="color:#fbbf24;">🏁 จบแล้ว</span>`;
+    let leftProgress = '';
+    let btnHtml = '';
+
+    if (claimable) {
+      leftProgress = `<span style="color:#6ee7b7; font-weight:800;">✨ มีรางวัลรอรับ!</span>`;
+      btnHtml = `<button class="ev-hud-btn claim">🎁 รับรางวัล</button>`;
+    } else if (ev.status === 'ACTIVE' && !my) {
+      leftProgress = `<span style="color:#e2e8f0;">ยังไม่ได้เข้าร่วม</span>`;
+      btnHtml = `<button class="ev-hud-btn">🙋‍♂️ เข้าร่วม</button>`;
+    } else if (my) {
+      const curVal = ev.event_mode === 'coop' ? evState.coopTotal : my.score;
+      leftProgress = `<span>คะแนน: <strong style="color:#fde047;">${curVal}</strong> / ${ev.target_qty}</span>`;
+      btnHtml = `<button class="ev-hud-btn" style="background:rgba(255,255,255,0.2);">📊 อันดับ</button>`;
+    } else {
+      leftProgress = `<span style="color:#cbd5e1;">ประกาศผลแชมป์แล้ว</span>`;
+      btnHtml = `<button class="ev-hud-btn" style="background:rgba(255,255,255,0.2);">🏆 ดูผล</button>`;
+    }
+
+    hudEl.innerHTML = `
+      <div class="ev-hud-top">
+        <span class="ev-hud-title">${escapeHtml(ev.title)}</span>
+        ${rightTag}
+      </div>
+      <div class="ev-hud-sub">
+        ${leftProgress}
+        ${btnHtml}
+      </div>
+    `;
+  }
+
+  function showWinnerAnnouncementBanner(ev) {
+    const nameEl = document.getElementById('ev-winner-event-name');
+    const podEl = document.getElementById('ev-winner-podium');
+    if (!nameEl || !podEl) return;
+
+    nameEl.textContent = `กิจกรรม: ${ev.title}`;
+    const winners = Array.isArray(ev.winners_summary) ? ev.winners_summary : [];
+    const medals = ['🥇 อันดับ 1 (แชมป์)', '🥈 อันดับ 2', '🥉 อันดับ 3'];
+
+    if (!winners.length) {
+      podEl.innerHTML = `<div style="text-align:center; padding:16px; color:#cbd5e1;">จบกิจกรรมเรียบร้อยแล้ว รอบหน้ามาร่วมสนุกกันใหม่นะ!</div>`;
+    } else {
+      podEl.innerHTML = winners.map((w, idx) => `
+        <div class="ev-podium-row r${idx + 1}">
+          <div>
+            <div style="font-size:12px; font-weight:800; color:#fde047;">${medals[idx] || `#${idx + 1}`}</div>
+            <div style="font-size:15px; font-weight:800;">${escapeHtml(w.display_name || 'ผู้เล่น')}</div>
+            ${w.active_title ? `<div style="font-size:11px; color:#e9d5ff;">${escapeHtml(w.active_title)}</div>` : ''}
+          </div>
+          <div style="font-size:16px; font-weight:900; color:#6ee7b7;">${Number(w.score || 0).toLocaleString()} แต้ม</div>
+        </div>
+      `).join('');
+    }
+
+    if (typeof SFX !== 'undefined' && SFX.playChime) SFX.playChime();
+    document.getElementById('event-winner-modal-backdrop').classList.add('open');
+  }
+
+  // 4. หน้าต่างเข้าร่วมอีเวนต์ ดูอันดับสด และกดรับรางวัล
+  window.openEventPlayerModal = function() {
+    renderEventPlayerModal();
+    document.getElementById('event-player-modal-backdrop').classList.add('open');
+    fetchEventStatus();
+  };
+
+  function getActionLabel(ev) {
+    if (!ev) return '';
+    const map = {
+      fish_any: 'ตกปลาทุกชนิด',
+      fish_specific: `ตกปลา (${ev.target_item_id})`,
+      harvest_any: 'เก็บเกี่ยวพืชทุกชนิด',
+      harvest_specific: `เก็บเกี่ยวพืช (${ev.target_item_id})`,
+      quiz_correct: 'ตอบคำถามหุ่นยนต์ถูกต้อง'
+    };
+    return map[ev.action_type] || ev.action_type;
+  }
+
+  function formatRewardsSummary(list) {
+    if (!Array.isArray(list) || !list.length) return '-';
+    return list.map(r => r.label || `${r.type} x${r.qty}`).join(' + ');
+  }
+
+  function renderEventPlayerModal() {
+    const ev = evState.currentEvent;
+    const titleEl = document.getElementById('ev-modal-title');
+    const bodyEl = document.getElementById('ev-player-modal-body');
+    if (!titleEl || !bodyEl) return;
+
+    if (!ev) {
+      titleEl.textContent = '🏆 กิจกรรมพิเศษ';
+      bodyEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b;">ขณะนี้ยังไม่มีกิจกรรมเปิดอยู่ รอคุณครูประกาศรอบถัดไปนะครับ!</div>';
+      return;
+    }
+
+    titleEl.textContent = ev.title;
+    const isAct = ev.status === 'ACTIVE';
+    const rem = getRemainingSeconds(ev);
+    const my = evState.myEntry;
+    const claimable = canClaimEventReward(ev, my, evState.coopTotal);
+    const rw = ev.rewards_config || {};
+
+    let actionArea = '';
+    if (isAct && !my) {
+      actionArea = `
+        <button class="btn btn-coupon" style="width:100%; padding:11px; font-size:15px; font-weight:800; margin:10px 0;" onclick="joinCurrentEvent()">
+          🙋‍♂️ กดเข้าร่วมอีเวนต์นี้ (เริ่มนับคะแนนทันที)
+        </button>
+      `;
+    } else if (my) {
+      const curScore = ev.event_mode === 'coop' ? evState.coopTotal : Number(my.score || 0);
+      const pct = Math.min(100, Math.round((curScore / Math.max(1, Number(ev.target_qty))) * 100));
+      actionArea = `
+        <div style="background:#ecfdf5; border:1.5px solid #10b981; border-radius:12px; padding:10px 12px; margin:10px 0;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:800; color:#065f46;">
+            <span>✅ คุณเข้าร่วมแล้ว ${my.rank ? `(อันดับ #${my.rank})` : ''}</span>
+            <span>${ev.event_mode === 'coop' ? 'ยอดรวมทั้งเกาะ' : 'คะแนนของคุณ'}: ${curScore} / ${ev.target_qty}</span>
+          </div>
+          <div style="height:8px; background:#d1fae5; border-radius:999px; overflow:hidden; margin-top:6px;">
+            <div style="height:100%; width:${pct}%; background:linear-gradient(90deg,#10b981,#059669);"></div>
+          </div>
+          ${claimable ? `
+            <button class="btn btn-rank" style="width:100%; margin-top:10px; padding:10px; font-size:14.5px; font-weight:800;" onclick="claimCurrentEventReward()">
+              🎁 กดรับของรางวัลอีเวนต์เข้ากระเป๋าทันที!
+            </button>
+          ` : (my.claimed ? `<div style="text-align:center; margin-top:8px; font-size:12px; font-weight:800; color:#059669;">🎉 คุณรับรางวัลของกิจกรรมนี้เรียบร้อยแล้ว!</div>` : '')}
+        </div>
+      `;
+    }
+
+    const rewardHtml = ev.event_mode === 'leaderboard'
+      ? `
+        <div>🥇 <strong>อันดับ 1:</strong> ${escapeHtml(formatRewardsSummary(rw.rank1))}</div>
+        <div>🥈 <strong>อันดับ 2:</strong> ${escapeHtml(formatRewardsSummary(rw.rank2))}</div>
+        <div>🥉 <strong>อันดับ 3:</strong> ${escapeHtml(formatRewardsSummary(rw.rank3))}</div>
+        <div>🎖️ <strong>ผู้เข้าร่วมที่มีคะแนน:</strong> ${escapeHtml(formatRewardsSummary(rw.participant))}</div>
+      `
+      : `<div>🎯 <strong>รางวัลเมื่อทำสำเร็จ:</strong> ${escapeHtml(formatRewardsSummary(rw.participant))}</div>`;
+
+    const lbRows = evState.leaderboard.length
+      ? evState.leaderboard.map(r => {
+          const medal = r.rank == 1 ? '🥇' : (r.rank == 2 ? '🥈' : (r.rank == 3 ? '🥉' : `#${r.rank}`));
+          return `
+            <tr style="${r.rank <= 3 ? 'background:#fffbeb; font-weight:700;' : ''}">
+              <td style="text-align:center;">${medal}</td>
+              <td>${escapeHtml(r.display_name || 'ผู้เล่น')} <small style="color:#64748b;">${escapeHtml(r.active_title || '')}</small></td>
+              <td style="text-align:right; font-weight:800; color:#059669;">${Number(r.score || 0).toLocaleString()}</td>
+            </tr>
+          `;
+        }).join('')
+      : '<tr><td colspan="3" style="text-align:center; color:#94a3b8; padding:12px;">ยังไม่มีผู้ทำคะแนนในรอบนี้</td></tr>';
+
+    bodyEl.innerHTML = `
+      <div style="background:#f8fafc; border-radius:12px; padding:10px 12px; border:1px solid #e2e8f0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="background:${isAct ? '#10b981' : '#64748b'}; color:#fff; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:800;">
+            ${isAct ? '🟢 กำลังเปิดแข่งขัน' : '🏁 จบการแข่งขันแล้ว'}
+          </span>
+          <span style="font-weight:800; font-size:13px; color:#dc2626;">
+            ${isAct ? `⏳ เหลือเวลา ${formatCountdown(rem)}` : 'ประกาศผลผู้ชนะแล้ว'}
+          </span>
+        </div>
+        <div style="font-size:13px; color:#334155; margin-bottom:4px;">${escapeHtml(ev.description || '')}</div>
+        <div style="font-size:12px; color:#475569;">📋 <strong>กติกา:</strong> ${escapeHtml(getActionLabel(ev))} • <strong>เป้าหมาย:</strong> ${ev.target_qty}</div>
+      </div>
+
+      ${actionArea}
+
+      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:12.5px; line-height:1.65;">
+        <div style="font-weight:800; color:#92400e; margin-bottom:3px;">🎁 รายการของรางวัล</div>
+        ${rewardHtml}
+      </div>
+
+      <div style="font-weight:800; font-size:13px; margin-bottom:6px;">📊 ตารางอันดับคะแนน (Top 15)</div>
+      <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+        <thead>
+          <tr style="background:#f1f5f9; text-align:left;">
+            <th style="padding:6px; width:54px; text-align:center;">อันดับ</th>
+            <th style="padding:6px;">ผู้เล่น</th>
+            <th style="padding:6px; text-align:right;">คะแนน</th>
+          </tr>
+        </thead>
+        <tbody>${lbRows}</tbody>
+      </table>
+    `;
+  }
+
+  window.joinCurrentEvent = function() {
+    const ev = evState.currentEvent;
+    if (!ev || !isAppsScript) return;
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success) {
+        SFX.playChime();
+        showFloatingText('🙋‍♂️ เข้าร่วมอีเวนต์เรียบร้อย! เริ่มเก็บคะแนนได้เลย', '#55efc4');
+        fetchEventStatus();
+      } else {
+        showFloatingText((res && res.message) || 'เข้าร่วมไม่สำเร็จ', '#ff5e57');
+      }
+    }).joinEvent(state.token, ev.id);
+  };
+
+  window.claimCurrentEventReward = function() {
+    const ev = evState.currentEvent;
+    if (!ev || !isAppsScript) return;
+    google.script.run.withSuccessHandler(res => {
+      if (!res || !res.success) {
+        return showFloatingText((res && res.message) || 'รับรางวัลไม่สำเร็จ', '#ff5e57');
+      }
+      const rewards = Array.isArray(res.rewards) ? res.rewards : [];
+      const gotLabels = [];
+      rewards.forEach(rw => {
+        const t = String(rw.type || '').toUpperCase();
+        const q = Math.max(1, Number(rw.qty) || 1);
+        if (t === 'COIN') {
+          state.coins = (Number(state.coins) || 0) + q;
+          gotLabels.push(`+${q.toLocaleString()} 🪙`);
+        } else if (t === 'ITEM' && rw.id) {
+          state.items[rw.id] = (Number(state.items[rw.id]) || 0) + q;
+          gotLabels.push(`${rw.label || rw.id}`);
+        } else if (t === 'TITLE' && rw.id) {
+          if (state.user) state.user.activeTitle = rw.id;
+          state.activeTitle = rw.id;
+          gotLabels.push(`👑 ${rw.id}`);
+        }
+      });
+
+      SFX.playChime();
+      showFloatingText(`🎁 รับรางวัลอีเวนต์สำเร็จ! (${gotLabels.join(', ')})`, '#ffd43b');
+      if (typeof updateHUD === 'function') updateHUD();
+      if (typeof renderShopDock === 'function') renderShopDock();
+      if (typeof saveToCloud === 'function') saveToCloud(true);
+      fetchEventStatus();
+    }).claimEventReward(state.token, ev.id);
+  };
+
+  // 5. ตัวส่งคะแนนอัตโนมัติเมื่อผู้เล่นทำภารกิจในเกม
+  window.recordEventProgress = function(actionType, itemId = '', qty = 1) {
+    if (!state.loggedIn || !isAppsScript || !state.token) return;
+    const ev = evState.currentEvent;
+    if (!ev || ev.status !== 'ACTIVE' || !evState.myEntry) return;
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.counted) {
+        evState.myEntry.score = Number(res.newScore) || evState.myEntry.score;
+        if (ev.event_mode === 'coop') evState.coopTotal += Number(qty) || 1;
+        updateEventHud();
+      }
+    }).recordEventProgress(state.token, actionType, itemId, qty);
+  };
+
+  // เริ่มทำงานอัตโนมัติ + อัปเดตเวลาทุกวินาที + ซิงก์กับเซิร์ฟเวอร์ทุก 12 วินาที
+  injectAdminEventTab();
+  setInterval(() => {
+    injectAdminEventTab();
+    if (!state.loggedIn || !evState.currentEvent) return;
+    updateEventHud();
+    const ev = evState.currentEvent;
+    if (ev.status === 'ACTIVE' && getRemainingSeconds(ev) === 0 && evState.endTriggeredForId !== ev.id) {
+      evState.endTriggeredForId = ev.id;
+      fetchEventStatus();
+    }
+  }, 1000);
+
+  setInterval(() => {
+    if (state.loggedIn) fetchEventStatus();
+  }, 12000);
+
+  setTimeout(() => {
+    if (state.loggedIn) fetchEventStatus();
+  }, 1500);
+})();
+
   </script>
 
 </body>
