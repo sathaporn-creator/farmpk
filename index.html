@@ -10709,6 +10709,12 @@ const FISH_CATALOG = [
     return ev.status === 'ENDED';
   }
 
+window.dismissEventHud = function(e, eventId) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (eventId) localStorage.setItem('pk_farm3d_dismiss_hud_' + eventId, '1');
+    hudEl.classList.add('hidden');
+  };
+
   function updateEventHud() {
     const ev = evState.currentEvent;
     if (!state.loggedIn || !ev) {
@@ -10718,16 +10724,20 @@ const FISH_CATALOG = [
     const rem = getRemainingSeconds(ev);
     const my = evState.myEntry;
     const claimable = canClaimEventReward(ev, my, evState.coopTotal);
+    const dismissed = localStorage.getItem('pk_farm3d_dismiss_hud_' + ev.id) === '1';
 
-    // ถ้าอีเวนต์จบเกิน 2 ชั่วโมงแล้ว และไม่มีรางวัลค้างรับ ให้ซ่อนป้ายมุมจอ
-    const endedAgeMs = ev.status === 'ENDED' ? (Date.now() - new Date(ev.end_at).getTime()) : 0;
-    if (ev.status === 'ENDED' && !claimable && endedAgeMs > 2 * 60 * 60 * 1000) {
+    // ซ่อนป้ายทันทีเมื่ออีเวนต์จบแล้วและไม่มีรางวัลค้างรับ (หรือผู้เล่นกดปุ่ม ✕ ปิดป้ายไปแล้ว)
+    if ((ev.status === 'ENDED' && (!claimable || dismissed)) || (dismissed && !claimable)) {
       hudEl.classList.add('hidden');
       return;
     }
 
     hudEl.classList.remove('hidden');
-    let rightTag = ev.status === 'ACTIVE' ? `<span class="ev-hud-timer">⏳ ${formatCountdown(rem)}</span>` : `<span class="ev-hud-timer" style="color:#fbbf24;">🏁 จบแล้ว</span>`;
+    const rightTag = ev.status === 'ACTIVE'
+      ? `<span class="ev-hud-timer">⏳ ${formatCountdown(rem)}</span>`
+      : `<span class="ev-hud-timer" style="color:#fbbf24;">🏁 จบแล้ว</span>`;
+    const closeBtnHtml = `<button type="button" onclick="dismissEventHud(event, '${ev.id}')" title="ซ่อนป้าย" style="background:rgba(255,255,255,0.18); border:none; color:#fff; border-radius:6px; padding:1px 6px; font-size:11px; font-weight:800; cursor:pointer; margin-left:4px;">✕</button>`;
+
     let leftProgress = '';
     let btnHtml = '';
 
@@ -10749,7 +10759,7 @@ const FISH_CATALOG = [
     hudEl.innerHTML = `
       <div class="ev-hud-top">
         <span class="ev-hud-title">${escapeHtml(ev.title)}</span>
-        ${rightTag}
+        <div style="display:flex; align-items:center;">${rightTag}${closeBtnHtml}</div>
       </div>
       <div class="ev-hud-sub">
         ${leftProgress}
