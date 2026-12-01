@@ -10258,16 +10258,29 @@ const FISH_CATALOG = [
   // 1. สร้าง Style และหน้าต่าง UI สำหรับผู้เล่น + แบนเนอร์ประกาศแชมป์
   const styleEl = document.createElement('style');
   styleEl.textContent = `
-    #pk-event-hud {
-      position: fixed; top: 100px; left: 12px; z-index: 880;
+   #pk-event-hud {
+      position: fixed; top: 132px; left: 12px; z-index: 880;
       background: linear-gradient(135deg, rgba(30,27,75,0.92), rgba(76,29,149,0.92));
       border: 2px solid rgba(251,191,36,0.75); border-radius: 14px;
       padding: 8px 12px; color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,0.35);
       backdrop-filter: blur(8px); max-width: 290px; cursor: pointer;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: top 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
     }
     #pk-event-hud.minimized {
       padding: 6px 11px; border-radius: 999px; max-width: none;
+    }
+    /* จัดแถวปุ่ม Hall of Fame ทางขวาให้ตรงระดับเดียวกับ สเตตัสฟาร์ม ทางซ้าย */
+    #hof-floating-root {
+      top: 92px !important; right: 12px !important; z-index: 875 !important;
+    }
+    @media (max-width: 600px) {
+      #pk-event-hud {
+        max-width: calc(100vw - 24px);
+        padding: 7px 10px;
+      }
+      #hof-monument-panel {
+        width: min(255px, calc(100vw - 24px)) !important;
+      }
     }
     #pk-event-hud:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(251,191,36,0.3); }
     #pk-event-hud.hidden { display: none !important; }
