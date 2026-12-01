@@ -10259,12 +10259,15 @@ const FISH_CATALOG = [
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     #pk-event-hud {
-      position: fixed; top: 64px; left: 12px; z-index: 880;
+      position: fixed; top: 100px; left: 12px; z-index: 880;
       background: linear-gradient(135deg, rgba(30,27,75,0.92), rgba(76,29,149,0.92));
       border: 2px solid rgba(251,191,36,0.75); border-radius: 14px;
       padding: 8px 12px; color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,0.35);
       backdrop-filter: blur(8px); max-width: 290px; cursor: pointer;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    #pk-event-hud.minimized {
+      padding: 6px 11px; border-radius: 999px; max-width: none;
     }
     #pk-event-hud:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(251,191,36,0.3); }
     #pk-event-hud.hidden { display: none !important; }
@@ -10709,10 +10712,12 @@ const FISH_CATALOG = [
     return ev.status === 'ENDED';
   }
 
-window.dismissEventHud = function(e, eventId) {
+window.toggleMinimizeEventHud = function(e, eventId, minimize) {
     if (e && e.stopPropagation) e.stopPropagation();
-    if (eventId) localStorage.setItem('pk_farm3d_dismiss_hud_' + eventId, '1');
-    hudEl.classList.add('hidden');
+    if (eventId) {
+      localStorage.setItem('pk_farm3d_ev_min_' + eventId, minimize ? '1' : '0');
+    }
+    updateEventHud();
   };
 
   function updateEventHud() {
@@ -10724,19 +10729,40 @@ window.dismissEventHud = function(e, eventId) {
     const rem = getRemainingSeconds(ev);
     const my = evState.myEntry;
     const claimable = canClaimEventReward(ev, my, evState.coopTotal);
-    const dismissed = localStorage.getItem('pk_farm3d_dismiss_hud_' + ev.id) === '1';
 
-    // ซ่อนป้ายทันทีเมื่ออีเวนต์จบแล้วและไม่มีรางวัลค้างรับ (หรือผู้เล่นกดปุ่ม ✕ ปิดป้ายไปแล้ว)
-    if ((ev.status === 'ENDED' && (!claimable || dismissed)) || (dismissed && !claimable)) {
+    // เมื่ออีเวนต์จบแล้ว และไม่มีรางวัลค้างรับ (หรือรับรางวัลเสร็จแล้ว) -> ปิดป้ายอัตโนมัติทันที
+    if (ev.status === 'ENDED' && !claimable) {
       hudEl.classList.add('hidden');
       return;
     }
 
     hudEl.classList.remove('hidden');
+
+    // โหมดย่อหน้าจออีเวนต์ (ถ้ามีรางวัลรอรับจะขยายอัตโนมัติเพื่อเตือนให้กดรับ)
+    const isMin = localStorage.getItem('pk_farm3d_ev_min_' + ev.id) === '1' && !claimable;
+    if (isMin) {
+      hudEl.classList.add('minimized');
+      hudEl.onclick = (e) => toggleMinimizeEventHud(e, ev.id, false);
+      hudEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#fde68a;">
+          <span>🏆</span>
+          <span class="ev-hud-timer">⏳ ${formatCountdown(rem)}</span>
+          <span style="font-size:11px; color:#e2e8f0;">⤢</span>
+        </div>
+      `;
+      return;
+    }
+
+    // โหมดขยายปกติ
+    hudEl.classList.remove('minimized');
+    hudEl.onclick = () => openEventPlayerModal();
+
     const rightTag = ev.status === 'ACTIVE'
       ? `<span class="ev-hud-timer">⏳ ${formatCountdown(rem)}</span>`
       : `<span class="ev-hud-timer" style="color:#fbbf24;">🏁 จบแล้ว</span>`;
-    const closeBtnHtml = `<button type="button" onclick="dismissEventHud(event, '${ev.id}')" title="ซ่อนป้าย" style="background:rgba(255,255,255,0.18); border:none; color:#fff; border-radius:6px; padding:1px 6px; font-size:11px; font-weight:800; cursor:pointer; margin-left:4px;">✕</button>`;
+    const minBtnHtml = !claimable
+      ? `<button type="button" onclick="toggleMinimizeEventHud(event, '${ev.id}', true)" title="ย่อป้ายอีเวนต์" style="background:rgba(255,255,255,0.2); border:none; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; font-weight:900; cursor:pointer; margin-left:4px;">➖</button>`
+      : '';
 
     let leftProgress = '';
     let btnHtml = '';
@@ -10752,14 +10778,14 @@ window.dismissEventHud = function(e, eventId) {
       leftProgress = `<span>คะแนน: <strong style="color:#fde047;">${curVal}</strong> / ${ev.target_qty}</span>`;
       btnHtml = `<button class="ev-hud-btn" style="background:rgba(255,255,255,0.2);">📊 อันดับ</button>`;
     } else {
-      leftProgress = `<span style="color:#cbd5e1;">ประกาศผลแชมป์แล้ว</span>`;
+      leftProgress = `<span style="color:#cbd5e1;">จบกิจกรรมแล้ว</span>`;
       btnHtml = `<button class="ev-hud-btn" style="background:rgba(255,255,255,0.2);">🏆 ดูผล</button>`;
     }
 
     hudEl.innerHTML = `
       <div class="ev-hud-top">
         <span class="ev-hud-title">${escapeHtml(ev.title)}</span>
-        <div style="display:flex; align-items:center;">${rightTag}${closeBtnHtml}</div>
+        <div style="display:flex; align-items:center;">${rightTag}${minBtnHtml}</div>
       </div>
       <div class="ev-hud-sub">
         ${leftProgress}
@@ -10938,7 +10964,7 @@ window.dismissEventHud = function(e, eventId) {
     }).joinEvent(state.token, ev.id);
   };
 
-  window.claimCurrentEventReward = function() {
+window.claimCurrentEventReward = function() {
     const ev = evState.currentEvent;
     if (!ev || !isAppsScript) return;
     google.script.run.withSuccessHandler(res => {
@@ -10963,15 +10989,22 @@ window.dismissEventHud = function(e, eventId) {
         }
       });
 
+      if (evState.myEntry) evState.myEntry.claimed = true;
       SFX.playChime();
       showFloatingText(`🎁 รับรางวัลอีเวนต์สำเร็จ! (${gotLabels.join(', ')})`, '#ffd43b');
       if (typeof updateHUD === 'function') updateHUD();
       if (typeof renderShopDock === 'function') renderShopDock();
       if (typeof saveToCloud === 'function') saveToCloud(true);
+
+      // ซ่อนป้ายและปิดหน้าต่างอีเวนต์อัตโนมัติหลังรับรางวัลเสร็จ
+      updateEventHud();
+      setTimeout(() => {
+        closeModal('event-player-modal-backdrop');
+        closeModal('event-winner-modal-backdrop');
+      }, 650);
       fetchEventStatus();
     }).claimEventReward(state.token, ev.id);
   };
-
   // 5. ตัวส่งคะแนนอัตโนมัติเมื่อผู้เล่นทำภารกิจในเกม
   window.recordEventProgress = function(actionType, itemId = '', qty = 1) {
     if (!state.loggedIn || !isAppsScript || !state.token) return;
