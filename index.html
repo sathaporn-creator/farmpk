@@ -1910,14 +1910,16 @@ function getPetStats(petId, customState) {
       };
     }
 
-    function getActivePetsList() {
+   function getActivePetsList() {
       const maxPets = getHouseBonus().maxActivePets;
       if (!Array.isArray(state.activePets)) {
-        state.activePets = state.activePet ? [state.activePet] : [];
+        state.activePets = state.activePet
+          ? String(state.activePet).split(',').map(s => s.trim()).filter(Boolean)
+          : [];
       }
       state.activePets = state.activePets.filter(Boolean).slice(0, maxPets);
       if (state.activePets.length === 0 && state.activePet) {
-        state.activePets = [state.activePet];
+        state.activePets = String(state.activePet).split(',').map(s => s.trim()).filter(Boolean).slice(0, maxPets);
       }
       return state.activePets;
     }
@@ -3324,9 +3326,9 @@ function normalizePlotsArray(arr) {
       const farm = getActiveFarmData();
       buildHouseModel(farm.houseLevel || 1, farm.prestigeDecor || 0);
       const friendPets = Array.isArray(farm.activePets) && farm.activePets.length > 0
-        ? farm.activePets
-        : (farm.activePet || '');
-      build3DPetModel(state.visitingFriend ? friendPets : getActivePetsList());
+    ? farm.activePets
+    : String(farm.activePet || '').split(',').map(s => s.trim()).filter(Boolean);
+  build3DPetModel(state.visitingFriend ? friendPets : getActivePetsList());
       shieldDomeMesh.visible = ((farm.shields && (farm.shields.shield + farm.shields.reflect)) > 0);
 
       for (let i = 0; i < MAX_PLOTS; i++) {
@@ -4977,7 +4979,7 @@ function normalizePlotsArray(arr) {
       }
     }
 
-    function openFriendsModal() {
+function openFriendsModal() {
       document.getElementById('friends-modal-backdrop').classList.add('open');
       const tbody = document.getElementById('friends-body');
       tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">กำลังโหลดรายชื่อเพื่อน...</td></tr>';
@@ -4989,7 +4991,15 @@ function normalizePlotsArray(arr) {
 
       google.script.run.withSuccessHandler(list => {
         const others = list.filter(u => u.userId !== state.user.userId);
-        tbody.innerHTML = others.map(f => `
+        tbody.innerHTML = others.map(f => {
+          const petList = String(f.activePet || '')
+            .split(',')
+            .map(id => id.trim())
+            .filter(id => id && PET_DEFS[id])
+            .map(id => `${PET_DEFS[id].icon} ${PET_DEFS[id].name}`);
+          const petDisplay = petList.length > 0 ? petList.join('<br>') : '-';
+
+          return `
           <tr>
             <td>
               <span class="${f.online ? 'online-dot' : 'offline-dot'}"></span>
@@ -4997,13 +5007,15 @@ function normalizePlotsArray(arr) {
               <small style="color:${f.online ? '#27ae60' : '#95a5a6'};">(${f.online ? 'ออนไลน์' : 'ออฟไลน์'})</small>
               <br><span class="title-badge">${f.activeTitle}</span>
             </td>
-            <td>⭐ Lv.${f.level || 1}<br><small>${f.activePet && PET_DEFS[f.activePet] ? PET_DEFS[f.activePet].icon + ' ' + PET_DEFS[f.activePet].name : '-'}</small></td>
+            <td>⭐ Lv.${f.level || 1}<br><small>${petDisplay}</small></td>
             <td>${f.coins} 🪙</td>
             <td><button class="btn btn-social" style="padding:5px 10px; font-size:12px;" onclick="visitFriend('${f.userId}')">🚀 เยี่ยมฟาร์ม</button></td>
           </tr>
-        `).join('') || '<tr><td colspan="4" style="text-align:center;">ยังไม่มีเพื่อนคนอื่นในระบบ</td></tr>';
+        `;
+        }).join('') || '<tr><td colspan="4" style="text-align:center;">ยังไม่มีเพื่อนคนอื่นในระบบ</td></tr>';
       }).getFriendList(state.token);
     }
+
       function visitFriend(targetUserId) {
       closeModal('friends-modal-backdrop');
       closeModal('leaderboard-modal-backdrop');
