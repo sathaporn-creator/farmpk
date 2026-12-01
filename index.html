@@ -6182,6 +6182,7 @@ function enterGame(res) {
         }
         if (needsSync) { syncPlotsVisual(); scheduleAutoSave(); }
       }
+      if (typeof updateRainbowMaterials === 'function') updateRainbowMaterials(elapsedTotal);
       renderer.render(scene, camera);
     }
 
@@ -6238,19 +6239,43 @@ function enterGame(res) {
     scene.add(decorGridHelper);
 
     const rainbowMaterials = [];
-    const decorEditState = { rotation: 0, selectedUid: null, movingUid: null };
+    const decorEditState = {
+      rotation: 0,
+      selectedUid: null,
+      movingUid: null,
+      hasPreview: false,
+      previewGx: 0,
+      previewGz: 0,
+      isDragging: false,
+      dragMoved: false
+    };
 
     function ensureDefaultDecorPaintItems() {
       if (!Array.isArray(state.shopItems)) state.shopItems = [];
+      const defaultMap = new Map(DEFAULT_DECOR_PAINT_ITEMS.map(d => [d.id, d]));
+      state.shopItems.forEach(item => {
+        const def = defaultMap.get(item.id);
+        if (def) {
+          if (item.hex === undefined) item.hex = def.hex;
+          if (item.special === undefined) item.special = def.special;
+          if (item.decorScore === undefined) item.decorScore = def.decorScore;
+        }
+      });
       const existingIds = new Set(state.shopItems.map(i => i.id));
       DEFAULT_DECOR_PAINT_ITEMS.forEach(def => {
         if (!existingIds.has(def.id)) state.shopItems.push(Object.assign({}, def));
       });
-      injectDecorPaintAdminOptions();
+      if (typeof injectDecorPaintAdminOptions === 'function') injectDecorPaintAdminOptions();
     }
 
     function getDecorPaintDef(id) {
-      return (state.shopItems || []).find(i => i.id === id) || DEFAULT_DECOR_PAINT_ITEMS.find(i => i.id === id);
+      const baseDef = DEFAULT_DECOR_PAINT_ITEMS.find(i => i.id === id);
+      const shopItem = (state.shopItems || []).find(i => i.id === id);
+      if (!baseDef && !shopItem) return null;
+      return Object.assign({}, baseDef || {}, shopItem || {}, {
+        hex: (shopItem && shopItem.hex != null) ? shopItem.hex : (baseDef ? baseDef.hex : 0xffffff),
+        special: (shopItem && shopItem.special) ? shopItem.special : (baseDef ? baseDef.special : 'standard')
+      });
     }
 
     function createPaintMaterial(paintId) {
@@ -6290,8 +6315,9 @@ function enterGame(res) {
       const paints = (farm && farm.paints) || {};
       houseGroup.traverse(obj => {
         if (obj.isMesh && obj.userData.paintTarget) {
+          if (!obj.userData.origMaterial) obj.userData.origMaterial = obj.material;
           const pid = paints[obj.userData.paintTarget];
-          if (pid) obj.material = createPaintMaterial(pid);
+          obj.material = pid ? createPaintMaterial(pid) : obj.userData.origMaterial;
         }
       });
     }
