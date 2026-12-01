@@ -3431,8 +3431,13 @@ function normalizePlotsArray(arr) {
     // =========================================================================
     // 8. SHOP, ITEMS, PETS, PRANKS & PLOT INTERACTIONS (WITH LEVEL CHECK)
     // =========================================================================
+    const SPECIAL_EGG_ITEMS = [
+      { id: 'gacha_egg_normal', icon: '🥚', name: 'ไข่สุ่มมาตรฐาน (8 สายพันธุ์)', category: 'pet_egg', desc: 'กดฟักฟรี! ลุ้นรับ ไก่ เป็ด กระต่าย กบ หมา ผึ้ง นกฮูก มังกร' },
+      { id: 'gacha_egg_legendary', icon: '🔮', name: 'ไข่เทพในตำนาน (การันตี Rare+)', category: 'pet_egg', desc: 'กดฟักฟรี! ลุ้นระดับเทพ เต่ามรกต มังกร ฟีนิกซ์ ยูนิคอร์น จิ้งจอกเก้าหาง' }
+    ];
+
     function getShopItem(id) {
-      return state.shopItems.find(x => x.id === id);
+      return state.shopItems.find(x => x.id === id) || SPECIAL_EGG_ITEMS.find(x => x.id === id);
     }
 
     function toggleDockMinimize() {
@@ -3559,7 +3564,7 @@ function normalizePlotsArray(arr) {
       scheduleAutoSave();
     }
 
-    function renderShopDock() {
+function renderShopDock() {
       const containerEl = document.getElementById('shop-items-container');
       const tabsEl = document.getElementById('shop-cat-tabs');
       if (!containerEl) return;
@@ -3641,6 +3646,7 @@ function normalizePlotsArray(arr) {
               { id: 'tool', label: '🚿 อุปกรณ์' },
               { id: 'pet_egg', label: '🐾 สัตว์เลี้ยง' },
               { id: 'prank', label: '👻 แกล้งเพื่อน' },
+              { id: 'defense', label: '🛡️ ป้องกัน' },
               { id: 'harvest_bag', label: '🌾 ผลผลิต' }
             ];
 
@@ -3717,7 +3723,7 @@ function normalizePlotsArray(arr) {
               <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyAndHatchEgg('${it.id}')">
                 <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
                 <div class="item-desc">${it.desc}</div>
-                <div class="item-foot"><span class="own-tag">สัตว์เลี้ยง: ${state.pets.length}/4</span>${lvBadge}</div>
+                <div class="item-foot"><span class="own-tag">สัตว์เลี้ยง: ${state.pets.length}/12</span>${lvBadge}</div>
               </div>
             `;
           }).join('');
@@ -3821,7 +3827,28 @@ function normalizePlotsArray(arr) {
         if (!state.petLevels || typeof state.petLevels !== 'object') state.petLevels = {};
         const activeList = getActivePetsList();
 
-        let html = `
+        // แสดงไข่สัตว์เลี้ยงที่อยู่ในกระเป๋า (เช่น จากคูปอง) ให้กดฟักฟรี
+        const bagEggEntries = Object.entries(state.items || {}).filter(([itemId, qty]) => {
+          if (Number(qty) <= 0) return false;
+          const it = getShopItem(itemId);
+          return it && it.category === 'pet_egg';
+        });
+
+        let html = bagEggEntries.map(([eggId, qty]) => {
+          const it = getShopItem(eggId);
+          return `
+            <div class="item-card" style="border:2px solid #10b981; background:linear-gradient(135deg,#ecfdf5,#d1fae5);" onclick="useEggFromBag('${eggId}')">
+              <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag" style="background:#10b981;color:#fff;">มี ${Number(qty)} ฟอง</span></div>
+              <div class="item-desc">${it.desc || 'ไข่สัตว์เลี้ยงจากกระเป๋า'}</div>
+              <div class="item-foot">
+                <span style="font-size:11px;color:#059669;font-weight:700;">🎁 ฟักฟรีไม่เสียเหรียญ</span>
+                <button class="btn btn-sell" style="padding:2px 8px; font-size:11px; background:#10b981;" onclick="event.stopPropagation(); useEggFromBag('${eggId}')">🐣 ฟักไข่เลย</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        html += `
           <div class="item-card" style="border:2px dashed #f59e0b; background:#fffbeb;" onclick="switchDockMode('shop', 'shop_pets')">
             <div class="item-head"><span>🥚 หาสัตว์เลี้ยงเพิ่ม</span><span class="price-tag">🏪 ไปร้านค้า</span></div>
             <div class="item-desc">สลับไปโหมดร้านค้าเพื่อซื้อไข่หรือสุ่มกาชาสัตว์เลี้ยง 12 สายพันธุ์</div>
@@ -3866,49 +3893,74 @@ function normalizePlotsArray(arr) {
       }
 
       if (cat === 'seed' || cat === 'fertilizer') {
-        const items = state.shopItems.filter(it => it.active && it.category === cat);
+        const items = state.shopItems.filter(it => (it.active || (state.items[it.id] || 0) > 0) && it.category === cat);
         containerEl.innerHTML = items.map(it => {
           const isSelected = state.activeAction.itemId === it.id;
+          const ownedQty = Number(state.items[it.id]) || 0;
           const unlockedLv = canAffordLevel(it);
+          const isLocked = !unlockedLv && ownedQty <= 0;
           const minLv = Math.max(1, Number(it.minLevel) || 1);
-          const lvBadge = !unlockedLv
+          const lvBadge = isLocked
             ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>`
             : (minLv > 1 ? `<span class="own-tag">Lv.${minLv}+</span>` : '');
 
           if (cat === 'seed') {
             return `
-              <div class="item-card ${isSelected ? 'selected' : ''} ${!unlockedLv ? 'locked' : ''}" onclick="selectSeedItem('${it.id}')">
-                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice} 🪙</span></div>
+              <div class="item-card ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}" onclick="selectSeedItem('${it.id}')">
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${ownedQty > 0 ? 'ฟรี (' + ownedQty + ')' : it.buyPrice + ' 🪙'}</span></div>
                 <div class="item-desc">⏱️ ${it.growSec}วิ | 💰 ขาย ${it.sellPrice} ${lvBadge}</div>
               </div>
             `;
           }
+          const rightTopTag = ownedQty > 0
+            ? `<span class="own-tag" style="background:#dcfce7;color:#15803d;font-weight:700;">🎒 มี ${ownedQty} ถุง</span>`
+            : `<span class="price-tag">${it.buyPrice} 🪙</span>`;
+          const actionHint = isSelected
+            ? (ownedQty > 0 ? '✅ กำลังถือ (ใช้ฟรี)' : '✅ กำลังถือ')
+            : (ownedQty > 0 ? '✨ คลิกใช้ฟรี' : 'คลิกเลือกใช้');
+
           return `
-            <div class="item-card ${isSelected ? 'selected' : ''} ${!unlockedLv ? 'locked' : ''}" onclick="handleItemCardClick('${it.id}')">
-              <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice} 🪙</span></div>
+            <div class="item-card ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}" onclick="handleItemCardClick('${it.id}')">
+              <div class="item-head"><span>${it.icon} ${it.name}</span>${rightTopTag}</div>
               <div class="item-desc">${it.desc}</div>
-              <div class="item-foot">${lvBadge}<span class="own-tag">${isSelected ? '✅ กำลังถือ' : 'คลิกเลือกใช้'}</span></div>
+              <div class="item-foot">${lvBadge}<span class="own-tag">${actionHint}</span></div>
             </div>
           `;
         }).join('');
         return;
       }
 
-      // หมวดของใช้ในกระเป๋า (weed, tool, prank)
-      const bagItems = state.shopItems.filter(it => it.active && it.category === cat && (state.items[it.id] || 0) > 0);
-      const shopTargetCat = cat === 'prank' ? 'shop_prank' : 'shop_consumables';
+      // หมวดของใช้ในกระเป๋า (weed, tool, prank, defense)
+      const bagItems = state.shopItems.filter(it => (it.active || (state.items[it.id] || 0) > 0) && it.category === cat && (state.items[it.id] || 0) > 0);
+      const shopTargetCat = cat === 'prank' ? 'shop_prank' : (cat === 'defense' ? 'shop_defense' : 'shop_consumables');
 
-      let bagHtml = bagItems.map(it => {
+      let bagHtml = '';
+      if (cat === 'defense') {
+        const curShield = (state.shields && Number(state.shields.shield)) || 0;
+        const curReflect = (state.shields && Number(state.shields.reflect)) || 0;
+        bagHtml += `
+          <div class="item-card" style="border:2px solid #38bdf8; background:linear-gradient(135deg,#f0f9ff,#e0f2fe);">
+            <div class="item-head"><span>🛡️ สถานะเกราะปัจจุบัน</span><span class="own-tag">เปิดใช้อยู่</span></div>
+            <div class="item-desc">🛡️ โล่ป้องกัน: <b>${curShield}</b> ครั้ง<br>🪞 เกราะสะท้อน: <b>${curReflect}</b> ครั้ง</div>
+          </div>
+        `;
+      }
+
+      bagHtml += bagItems.map(it => {
         const ownedQty = state.items[it.id] || 0;
         const isPassiveTool = it.effectType === 'watercan' || it.effectType === 'sprinkler';
-        const btnLabel = isPassiveTool ? '✅ ทำงานอยู่' : (cat === 'prank' ? '👻 ใช้แกล้ง' : '✨ กดใช้');
+        const btnLabel = isPassiveTool
+          ? '✅ ทำงานอยู่'
+          : (cat === 'prank' ? '👻 ใช้แกล้ง' : (cat === 'defense' ? '🛡️ เปิดใช้งาน' : '✨ กดใช้'));
+        const clickFn = cat === 'defense' ? `useDefenseItemFromBag('${it.id}')` : `equipUsableItem('${it.id}')`;
+
         return `
-          <div class="item-card" onclick="equipUsableItem('${it.id}')">
+          <div class="item-card" onclick="${clickFn}">
             <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${it.permanent ? 'มีแล้ว' : 'มี ' + ownedQty + ' ชิ้น'}</span></div>
             <div class="item-desc">${it.desc}</div>
             <div class="item-foot">
               <span style="font-size:11px; color:#0284c7; font-weight:700;">อยู่ในกระเป๋า</span>
-              <button class="btn btn-sell" style="padding:2px 8px; font-size:11px;" onclick="event.stopPropagation(); equipUsableItem('${it.id}')">${btnLabel}</button>
+              <button class="btn btn-sell" style="padding:2px 8px; font-size:11px;" onclick="event.stopPropagation(); ${clickFn}">${btnLabel}</button>
             </div>
           </div>
         `;
@@ -3922,14 +3974,16 @@ function normalizePlotsArray(arr) {
       `;
       containerEl.innerHTML = bagHtml;
     }
-  function rollPetGacha(tier) {
-    const isLeg = tier === 'legendary';
-    const cost = isLeg ? 120000 : 15000;
+  function rollPetGacha(tier, isFreeFromBag = false) {
+  const isLeg = tier === 'legendary';
+  const cost = isLeg ? 120000 : 15000;
+  if (!isFreeFromBag) {
     if (state.coins < cost) {
       SFX.playError();
       return showFloatingText(`🪙 เหรียญไม่พอ (ต้องใช้ ${cost.toLocaleString()} เหรียญ)`, '#ff5e57');
     }
     state.coins -= cost;
+  }
     if (!state.stats) state.stats = {};
     state.stats.eggHatched = (state.stats.eggHatched || 0) + 1;
 
@@ -4244,22 +4298,24 @@ function normalizePlotsArray(arr) {
       SFX.playChime();
       showFloatingText(`${it.icon} เปิดใช้งาน ${it.name}!`, '#55efc4');
       syncPlotsVisual(); updateHUD(); scheduleAutoSave();
-    }
+      }
 
-    function buyAndHatchEgg(id) {
+     function buyAndHatchEgg(id, isFreeFromBag = false) {
       SFX.init();
       const it = getShopItem(id);
       if (!it) return;
-      if (!canAffordLevel(it)) {
-        SFX.playError();
-        return showFloatingText(`🔒 ต้องมีเลเวล ${it.minLevel} ขึ้นไป!`, '#ff5e57');
+      if (!isFreeFromBag) {
+        if (!canAffordLevel(it)) {
+          SFX.playError();
+          return showFloatingText(`🔒 ต้องมีเลเวล ${it.minLevel} ขึ้นไป!`, '#ff5e57');
+        }
+        if (state.coins < it.buyPrice) {
+          SFX.playError();
+          return showFloatingText('💸 เงินไม่พอซื้อไข่!', '#ff5e57');
+        }
+        state.coins -= it.buyPrice;
       }
-      if (state.coins < it.buyPrice) {
-        SFX.playError();
-        return showFloatingText('💸 เงินไม่พอซื้อไข่!', '#ff5e57');
-      }
-      state.coins -= it.buyPrice;
-      state.stats.eggHatched += 1;
+      state.stats.eggHatched = (state.stats.eggHatched || 0) + 1;
       addPlayerXP(30);
 
       const roll = Math.random() * 100;
@@ -4275,8 +4331,21 @@ function normalizePlotsArray(arr) {
         else hatched = 'dragon';
       }
 
-      if (!state.pets.includes(hatched)) state.pets.push(hatched);
-      state.activePet = hatched;
+      if (!state.petStars || typeof state.petStars !== 'object') state.petStars = {};
+      if (!state.petLevels || typeof state.petLevels !== 'object') state.petLevels = {};
+      if (!state.pets.includes(hatched)) {
+        state.pets.push(hatched);
+        state.petStars[hatched] = 1;
+        state.petLevels[hatched] = 1;
+      } else {
+        const st = getPetStats(hatched);
+        state.petLevels[hatched] = Math.min(st.maxLevel, st.level + 1);
+      }
+      const curActive = getActivePetsList();
+      if (curActive.length === 0) {
+        state.activePets = [hatched];
+        state.activePet = hatched;
+      }
       if (hatched === 'dragon') state.stats.hasDragon = true;
 
       const pDef = PET_DEFS[hatched];
@@ -4284,6 +4353,44 @@ function normalizePlotsArray(arr) {
       showFloatingText(`🎉 ฟักได้ ${pDef.icon} ${pDef.name} (${pDef.rarity})! +30 XP`, '#ffeaa7');
       syncPlotsVisual(); renderShopDock(); updateHUD(); scheduleAutoSave();
     }
+
+    function useEggFromBag(id) {
+      SFX.init();
+      const owned = Number(state.items[id]) || 0;
+      if (owned <= 0) {
+        SFX.playError();
+        return showFloatingText('❌ ไม่มีไข่ฟองนี้ในกระเป๋า', '#ff5e57');
+      }
+      state.items[id] = owned - 1;
+      if (state.items[id] <= 0) delete state.items[id];
+
+      if (id === 'gacha_egg_normal') {
+        rollPetGacha('normal', true);
+      } else if (id === 'gacha_egg_legendary') {
+        rollPetGacha('legendary', true);
+      } else {
+        buyAndHatchEgg(id, true);
+      }
+    }
+
+    function useDefenseItemFromBag(id) {
+      SFX.init();
+      const it = getShopItem(id);
+      if (!it) return;
+      const owned = Number(state.items[id]) || 0;
+      if (owned <= 0) {
+        SFX.playError();
+        return showFloatingText('❌ ไม่มีไอเทมป้องกันนี้ในกระเป๋า', '#ff5e57');
+      }
+      state.items[id] = owned - 1;
+      if (state.items[id] <= 0) delete state.items[id];
+      if (!state.shields) state.shields = { shield: 0, reflect: 0 };
+      if (it.effectType === 'shield') state.shields.shield += (Number(it.effectVal) || 1);
+      if (it.effectType === 'reflect') state.shields.reflect += (Number(it.effectVal) || 1);
+      SFX.playChime();
+      showFloatingText(`${it.icon} เปิดใช้งาน ${it.name} สำเร็จ!`, '#55efc4');
+      syncPlotsVisual(); renderShopDock(); updateHUD(); scheduleAutoSave();
+    } 
 
     function setActivePet(pid) {
       const maxPets = getHouseBonus().maxActivePets;
@@ -5301,8 +5408,10 @@ function openFriendsModal() {
             </tr>
           `).join('') || '<tr><td colspan="4" style="text-align:center;">ยังไม่มีคูปอง</td></tr>';
 
-          document.getElementById('cp-reward-id').innerHTML = state.adminShopCache
-            .filter(x => x.category !== 'seed')
+          const baseCouponItems = (state.adminShopCache || []).filter(x => x.category !== 'seed');
+          const existingIds = new Set(baseCouponItems.map(x => x.id));
+          const extraEggs = SPECIAL_EGG_ITEMS.filter(e => !existingIds.has(e.id));
+          document.getElementById('cp-reward-id').innerHTML = [...baseCouponItems, ...extraEggs]
             .map(x => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('');
 
           document.getElementById('adm-student-select').innerHTML = (res.students || [])
