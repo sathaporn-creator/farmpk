@@ -3,7 +3,7 @@
 
 <head>
 
-  
+
   <!-- ========================================================================= -->
   <!-- SUPABASE ADAPTER: เชื่อมต่อระบบเกมกับ Supabase อัตโนมัติ (ความเร็วสูง) -->
   <!-- ========================================================================= -->
@@ -2009,6 +2009,8 @@ function normalizePlotsArray(arr) {
       houseLevel: 1,
       inventory: {},
       items: {},
+      paints: {},
+      decors: [],
       pets: [],
       activePet: '',
       shields: { shield: 0, reflect: 0 },
@@ -2503,6 +2505,15 @@ function normalizePlotsArray(arr) {
       if (typeof chimneyWorldPos !== 'undefined') {
         chimneyWorldPos.set(houseGroup.position.x + w * 0.3, houseGroup.position.y + chimY + 0.85, houseGroup.position.z - 0.4);
       }
+
+      // ติดป้ายจุดทาสีบนตัวบ้าน (หลังคา / ผนัง / ขอบไม้และประตู)
+      houseGroup.children.forEach(child => {
+        if (!child.isMesh || !child.material) return;
+        if (child.material === roofMat) child.userData.paintTarget = 'house_roof';
+        else if (child.material === wallMat) child.userData.paintTarget = 'house_wall';
+        else if (child.material === woodMat || child.material === stoneMat) child.userData.paintTarget = 'house_trim';
+      });
+      if (typeof applyHousePaints === 'function') applyHousePaints();
 
       // สิ่งปลูกสร้างเกียรติยศโชว์ฐานะ (Prestige Monuments)
       const pTier = Number(prestigeTier) || 0;
@@ -3405,6 +3416,18 @@ function normalizePlotsArray(arr) {
      if (pData.soilTier === 2) pObj.soilMesh.material = soilGoldMat;
      else if (pData.soilTier === 1) pObj.soilMesh.material = soilVolcanicMat;
        }
+
+       // ลงสีขอบแปลงผักและแสดงของตกแต่งสวน 3D
+      for (let i = 0; i < MAX_PLOTS; i++) {
+        const pObj = plotObjects[i];
+        if (!pObj || !pObj.frameMesh) continue;
+        pObj.frameMesh.userData.paintTarget = 'plot_' + i;
+        const paintId = farm.paints && farm.paints['plot_' + i];
+        if (paintId && typeof createPaintMaterial === 'function') {
+          pObj.frameMesh.material = createPaintMaterial(paintId);
+        }
+      }
+      if (typeof syncDecorsVisual === 'function') syncDecorsVisual();
     }
 
     // =========================================================================
@@ -3634,19 +3657,23 @@ function renderShopDock() {
 
       // วาดปุ่มหมวดหมู่ตามโหมดที่เลือก
       if (tabsEl) {
-        const tabList = currentDockMode === 'shop'
+       const tabList = currentDockMode === 'shop'
           ? [
               { id: 'shop_consumables', label: '🛒 อุปกรณ์ & ยา' },
+              { id: 'shop_decor', label: '🏡 ตกแต่งสวน' },
+              { id: 'shop_paint', label: '🎨 ร้านสี' },
               { id: 'shop_pets', label: '🥚 ไข่ & สัตว์เลี้ยง' },
               { id: 'shop_prank', label: '👻 แกล้งเพื่อน' },
               { id: 'shop_defense', label: '🛡️ ป้องกัน' },
-              { id: 'shop_build', label: '🏡 ขยายเกาะ & อัปเกรด' }
+              { id: 'shop_build', label: '🏰 ขยายเกาะ' }
             ]
           : [
               { id: 'seed', label: '🌱 เมล็ดพืช' },
               { id: 'fertilizer', label: '🧪 ปุ๋ย' },
               { id: 'weed', label: '🌿 กำจัดวัชพืช' },
               { id: 'tool', label: '🚿 อุปกรณ์' },
+              { id: 'decor', label: '🪴 ของตกแต่ง' },
+              { id: 'paint', label: '🖌️ ถังสี' },
               { id: 'pet_egg', label: '🐾 สัตว์เลี้ยง' },
               { id: 'prank', label: '👻 แกล้งเพื่อน' },
               { id: 'defense', label: '🛡️ ป้องกัน' },
@@ -3658,6 +3685,15 @@ function renderShopDock() {
           const isAct = cat === t.id;
           return `<button class="tab-btn ${isAct ? 'active' : ''}" data-cat="${t.id}" onclick="selectDockCat('${t.id}')" style="${isAct ? activeBg : ''}">${t.label}</button>`;
         }).join('');
+      }
+
+      if (cat === 'shop_decor' || cat === 'shop_paint') {
+        renderDecorPaintShopTab(containerEl, cat === 'shop_decor' ? 'decor' : 'paint');
+        return;
+      }
+      if (cat === 'decor' || cat === 'paint') {
+        renderDecorPaintBagTab(containerEl, cat);
+        return;
       }
 
       // ================= โหมดร้านค้า (🏪 โทนสีส้ม) =================
@@ -5617,6 +5653,8 @@ function enterGame(res) {
       state.isDirty = false;
       if (res.user && res.user.stats) state.stats = Object.assign(createDefaultStats(), res.user.stats);
       if (res.shopItems) state.shopItems = res.shopItems;
+
+      ensureDefaultDecorPaintItems();
       if (res.logs) {
         state.logs = res.logs;
         state.lastSeenLogId = res.logs.length > 0 ? res.logs[0].id : '';
@@ -5632,6 +5670,8 @@ function enterGame(res) {
         state.houseLevel = g.houseLevel ?? 1;
         state.inventory = g.inventory || {};
         state.items = g.items || {};
+        state.paints = (g.paints && typeof g.paints === 'object') ? g.paints : {};
+        state.decors = Array.isArray(g.decors) ? g.decors : [];
 
         // กู้คืนรายชื่อสัตว์เลี้ยงทั้งหมดจาก g.pets, activePet, petLevels และ petStars อัตโนมัติ
         const recoveredPets = new Set(Array.isArray(g.pets) ? g.pets : []);
@@ -5836,15 +5876,17 @@ function enterGame(res) {
     function saveToCloud(manual) {
       if (!state.loggedIn || !isAppsScript) return;
       document.getElementById('save-status').textContent = '☁️ กำลังเซฟ';
-         const payload = JSON.stringify({
+  const payload = JSON.stringify({
       coins: state.coins, level: state.level, xp: state.xp,
       unlockedPlots: state.unlockedPlots, houseLevel: state.houseLevel,
-     inventory: state.inventory, plots: state.plots, items: state.items,
+      inventory: state.inventory, plots: state.plots, items: state.items,
+      paints: state.paints || {},
+      decors: state.decors || [],
       activePet: getActivePetsList().join(','),
-     petStars: state.petStars || {}, petLevels: state.petLevels || {},
-     prestigeDecor: Number(state.prestigeDecor) || 0,
-     shields: state.shields, activeEffects: state.activeEffects
-  });
+      petStars: state.petStars || {}, petLevels: state.petLevels || {},
+      prestigeDecor: Number(state.prestigeDecor) || 0,
+      shields: state.shields, activeEffects: state.activeEffects
+    });
     if (!state.stats || typeof state.stats !== 'object') state.stats = {};
     if (state.user?.activeStatTitle) state.stats.activeStatTitle = state.user.activeStatTitle;
     google.script.run.withSuccessHandler(res => {
@@ -5884,6 +5926,7 @@ function enterGame(res) {
       raycaster.setFromCamera(pointer, camera);
 
       if (raycaster.intersectObjects(robotClickableMeshes, false).length > 0) { openRobotQuiz(); return; }
+      if (typeof handleDecorAndPaintRaycast === 'function' && handleDecorAndPaintRaycast(raycaster)) return;
       const pHits = raycaster.intersectObjects(clickablePlotMeshes, false);
       if (pHits.length > 0) handlePlotClick(pHits[0].object.userData.plotId);
     });
@@ -5917,6 +5960,7 @@ function enterGame(res) {
 
       // Sway trees
       trees.forEach(t => { t.rotation.z = Math.sin(elapsedTotal * t.userData.speed + t.userData.phase) * 0.045; });
+      if (typeof updateRainbowMaterials === 'function') updateRainbowMaterials(elapsedTotal);
 
       // Chimney smoke
       smokeTimer += dt;
@@ -6115,6 +6159,541 @@ function enterGame(res) {
         else { localStorage.removeItem('pk_farm3d_v2_token'); setAuthMsg('', false); }
       }).verifySession(state.token);
     }
+
+    
+    // =========================================================================
+    // GARDEN DECORATION 3D & 3D PAINTING SYSTEM (1 BUCKET = 1 SPOT)
+    // =========================================================================
+    const DEFAULT_DECOR_PAINT_ITEMS = [
+      // หมวดตกแต่งสวน (decor)
+      { id: 'decor_stone_path', category: 'decor', icon: '🪨', name: 'แผ่นหินทางเดิน', buyPrice: 1000, sellPrice: 0, minLevel: 1, active: true, decorScore: 10, desc: 'ปูทางเดินในสวน (+10 คะแนนสวย)' },
+      { id: 'decor_fence_wood', category: 'decor', icon: '🪵', name: 'รั้วไม้คลาสสิก', buyPrice: 1500, sellPrice: 0, minLevel: 1, active: true, decorScore: 15, desc: 'รั้วไม้กั้นแนวสวน (+15 คะแนนสวย)' },
+      { id: 'decor_flower_bush', category: 'decor', icon: '🌺', name: 'พุ่มดอกไม้หลากสี', buyPrice: 2500, sellPrice: 0, minLevel: 1, active: true, decorScore: 25, desc: 'เพิ่มความสดใสให้เกาะ (+25 คะแนนสวย)' },
+      { id: 'decor_bench', category: 'decor', icon: '🪑', name: 'ม้านั่งไม้ในสวน', buyPrice: 4000, sellPrice: 0, minLevel: 2, active: true, decorScore: 40, desc: 'ม้านั่งพักผ่อนชมวิว (+40 คะแนนสวย)' },
+      { id: 'decor_lamp', category: 'decor', icon: '🏮', name: 'เสาโคมไฟเรืองแสง', buyPrice: 6500, sellPrice: 0, minLevel: 2, active: true, decorScore: 65, desc: 'โคมไฟส่องสว่างในสวน (+65 คะแนนสวย)' },
+      { id: 'decor_scarecrow', category: 'decor', icon: '🌾', name: 'หุ่นไล่กาสุดเท่', buyPrice: 12000, sellPrice: 0, minLevel: 3, active: true, decorScore: 120, desc: 'ผู้พิทักษ์แปลงผัก (+120 คะแนนสวย)' },
+      { id: 'decor_sakura', category: 'decor', icon: '🌸', name: 'ต้นซากุระยักษ์', buyPrice: 25000, sellPrice: 0, minLevel: 4, active: true, decorScore: 250, desc: 'ต้นซากุระสีชมพูบานสะพรั่ง (+250 คะแนนสวย)' },
+      { id: 'decor_fountain', category: 'decor', icon: '⛲', name: 'บ่อน้ำพุคริสตัล', buyPrice: 50000, sellPrice: 0, minLevel: 5, active: true, decorScore: 500, desc: 'น้ำพุหรูหรากลางสวน (+500 คะแนนสวย)' },
+
+      // หมวดสีทาบ้านและของตกแต่ง (paint) - 1 ถัง ทาได้ 1 จุด
+      { id: 'paint_pastel_pink', category: 'paint', icon: '🩷', name: 'สีชมพูพาสเทล', buyPrice: 3000, sellPrice: 0, minLevel: 1, active: true, hex: 0xff9ff3, special: 'standard', desc: '1 ถัง/1 จุด • โทนชมพูหวานละมุน' },
+      { id: 'paint_sky_blue', category: 'paint', icon: '🩵', name: 'สีฟ้าสกายบลู', buyPrice: 3000, sellPrice: 0, minLevel: 1, active: true, hex: 0x48dbfb, special: 'standard', desc: '1 ถัง/1 จุด • โทนฟ้าสดใสสบายตา' },
+      { id: 'paint_mint_green', category: 'paint', icon: '💚', name: 'สีเขียวมิ้นต์', buyPrice: 3000, sellPrice: 0, minLevel: 1, active: true, hex: 0x1dd1a1, special: 'standard', desc: '1 ถัง/1 จุด • โทนเขียวมิ้นต์ธรรมชาติ' },
+      { id: 'paint_lavender', category: 'paint', icon: '💜', name: 'สีม่วงลาเวนเดอร์', buyPrice: 3500, sellPrice: 0, minLevel: 1, active: true, hex: 0xa29bfe, special: 'standard', desc: '1 ถัง/1 จุด • โทนม่วงพาสเทลสุดคิ้วท์' },
+      { id: 'paint_cream_white', category: 'paint', icon: '🤍', name: 'สีขาวครีมมินิมอล', buyPrice: 3500, sellPrice: 0, minLevel: 1, active: true, hex: 0xfdfbf7, special: 'standard', desc: '1 ถัง/1 จุด • สไตล์บ้านมินิมอล' },
+      { id: 'paint_obsidian', category: 'paint', icon: '🖤', name: 'สีดำออบซิเดียน', buyPrice: 5000, sellPrice: 0, minLevel: 2, active: true, hex: 0x2d3436, special: 'standard', desc: '1 ถัง/1 จุด • โทนดำเข้มดุดัน' },
+      { id: 'paint_silver_chrome', category: 'paint', icon: '🪞', name: 'สีเงินโครเมียม [พิเศษ]', buyPrice: 40000, sellPrice: 0, minLevel: 3, active: true, hex: 0xdfe6e9, special: 'metallic', desc: '✨ สีพิเศษ! ผิวโลหะเงินสะท้อนเงา' },
+      { id: 'paint_gold_metallic', category: 'paint', icon: '✨', name: 'สีทองคำเมทัลลิก [พิเศษ]', buyPrice: 50000, sellPrice: 0, minLevel: 3, active: true, hex: 0xf1c40f, special: 'metallic', desc: '✨ สีพิเศษ! ทองคำแท้สะท้อนแสงวิบวับ' },
+      { id: 'paint_neon_cyan', category: 'paint', icon: '💡', name: 'สีนีออนไซเบอร์ฟ้า [พิเศษ]', buyPrice: 80000, sellPrice: 0, minLevel: 4, active: true, hex: 0x00ffff, special: 'neon', desc: '💡 สีพิเศษ! เปล่งแสงนีออนเรืองรอง' },
+      { id: 'paint_neon_magenta', category: 'paint', icon: '💖', name: 'สีนีออนชมพูเรืองแสง [พิเศษ]', buyPrice: 80000, sellPrice: 0, minLevel: 4, active: true, hex: 0xff007f, special: 'neon', desc: '💡 สีพิเศษ! เปล่งแสงนีออนสุดจี๊ด' },
+      { id: 'paint_crystal_ice', category: 'paint', icon: '💎', name: 'สีคริสตัลโปร่งแสง [พิเศษ]', buyPrice: 120000, sellPrice: 0, minLevel: 5, active: true, hex: 0x74b9ff, special: 'crystal', desc: '💎 สีพิเศษ! ผลึกแก้วโปร่งแสงระยิบระยับ' },
+      { id: 'paint_rainbow_prism', category: 'paint', icon: '🌈', name: 'สีรุ้งปริซึม (เปลี่ยนสี!) [ตำนาน]', buyPrice: 300000, sellPrice: 0, minLevel: 6, active: true, hex: 0xff4757, special: 'rainbow', desc: '🌈 สีตำนาน! ไล่เฉดสีรุ้งเคลื่อนไหวตลอดเวลา' },
+      { id: 'paint_remover', category: 'paint', icon: '🧼', name: 'น้ำยาล้างสี', buyPrice: 1000, sellPrice: 0, minLevel: 1, active: true, hex: 0xffffff, special: 'remover', desc: '🧼 ล้างสี 1 จุดให้กลับเป็นสีดั้งเดิม' }
+    ];
+
+    const decorGroup = new THREE.Group();
+    scene.add(decorGroup);
+    const decorGridHelper = new THREE.GridHelper(22, 22, 0xffffff, 0xffffff);
+    decorGridHelper.position.y = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0) + 0.03;
+    decorGridHelper.material.transparent = true;
+    decorGridHelper.material.opacity = 0.25;
+    decorGridHelper.visible = false;
+    scene.add(decorGridHelper);
+
+    const rainbowMaterials = [];
+    const decorEditState = { rotation: 0, selectedUid: null, movingUid: null };
+
+    function ensureDefaultDecorPaintItems() {
+      if (!Array.isArray(state.shopItems)) state.shopItems = [];
+      const existingIds = new Set(state.shopItems.map(i => i.id));
+      DEFAULT_DECOR_PAINT_ITEMS.forEach(def => {
+        if (!existingIds.has(def.id)) state.shopItems.push(Object.assign({}, def));
+      });
+      injectDecorPaintAdminOptions();
+    }
+
+    function getDecorPaintDef(id) {
+      return (state.shopItems || []).find(i => i.id === id) || DEFAULT_DECOR_PAINT_ITEMS.find(i => i.id === id);
+    }
+
+    function createPaintMaterial(paintId) {
+      const def = getDecorPaintDef(paintId) || { hex: 0xffffff, special: 'standard' };
+      const hex = def.hex ?? 0xffffff;
+      const sp = def.special || 'standard';
+      if (sp === 'metallic') {
+        return new THREE.MeshStandardMaterial({ color: hex, metalness: 0.82, roughness: 0.18, emissive: hex, emissiveIntensity: 0.15, flatShading: true });
+      }
+      if (sp === 'neon') {
+        return new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.85, roughness: 0.25, flatShading: true });
+      }
+      if (sp === 'crystal') {
+        return new THREE.MeshStandardMaterial({ color: hex, transparent: true, opacity: 0.68, roughness: 0.1, metalness: 0.25, emissive: 0x74b9ff, emissiveIntensity: 0.28, flatShading: true });
+      }
+      if (sp === 'rainbow') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0xff4757, emissive: 0xff4757, emissiveIntensity: 0.45, metalness: 0.35, roughness: 0.25, flatShading: true });
+        rainbowMaterials.push(mat);
+        return mat;
+      }
+      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65, metalness: 0.05, flatShading: true });
+    }
+
+    function updateRainbowMaterials(elapsed) {
+      if (rainbowMaterials.length === 0) return;
+      const hue = (elapsed * 0.22) % 1;
+      for (let i = rainbowMaterials.length - 1; i >= 0; i--) {
+        const m = rainbowMaterials[i];
+        if (!m) { rainbowMaterials.splice(i, 1); continue; }
+        m.color.setHSL(hue, 0.9, 0.55);
+        m.emissive.setHSL(hue, 0.9, 0.42);
+      }
+    }
+
+    function applyHousePaints() {
+      const farm = getActiveFarmData();
+      const paints = (farm && farm.paints) || {};
+      houseGroup.traverse(obj => {
+        if (obj.isMesh && obj.userData.paintTarget) {
+          const pid = paints[obj.userData.paintTarget];
+          if (pid) obj.material = createPaintMaterial(pid);
+        }
+      });
+    }
+
+    function buildDecorMesh(itemId, uid, paintId) {
+      const g = new THREE.Group();
+      const mk = (c, opts = {}) => paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: c, flatShading: true, ...opts });
+      const addPart = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.rotation.set(rx, ry, rz);
+        m.castShadow = true; m.receiveShadow = true;
+        m.userData.paintTarget = 'decor_' + uid;
+        m.userData.decorUid = uid;
+        g.add(m);
+        return m;
+      };
+
+      if (itemId === 'decor_stone_path') {
+        addPart(new THREE.CylinderGeometry(0.32, 0.36, 0.07, 7), mk(0x95a5a6), -0.15, 0.035, -0.15);
+        addPart(new THREE.CylinderGeometry(0.26, 0.3, 0.07, 6), mk(0xbdc3c7), 0.2, 0.035, 0.18);
+      } else if (itemId === 'decor_fence_wood') {
+        const mWood = mk(0xf5f6fa);
+        addPart(new THREE.BoxGeometry(0.12, 0.85, 0.12), mWood, -0.38, 0.425, 0);
+        addPart(new THREE.BoxGeometry(0.12, 0.85, 0.12), mWood, 0.38, 0.425, 0);
+        addPart(new THREE.BoxGeometry(0.95, 0.1, 0.06), mWood, 0, 0.65, 0);
+        addPart(new THREE.BoxGeometry(0.95, 0.1, 0.06), mWood, 0, 0.32, 0);
+      } else if (itemId === 'decor_flower_bush') {
+        addPart(new THREE.SphereGeometry(0.36, 8, 8), mk(0x2ecc71), 0, 0.28, 0);
+        addPart(new THREE.SphereGeometry(0.26, 8, 8), mk(0x27ae60), -0.2, 0.22, 0.14);
+        [[-0.12, 0.56, 0.08, 0xff7675], [0.15, 0.54, -0.08, 0xffeaa7], [0, 0.6, -0.12, 0xfd79a8]].forEach(([fx, fy, fz, fc]) => {
+          addPart(new THREE.SphereGeometry(0.09, 6, 6), paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: fc, flatShading: true }), fx, fy, fz);
+        });
+      } else if (itemId === 'decor_bench') {
+        const mSeat = mk(0xd35400);
+        const mLeg = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x2d3436, flatShading: true });
+        addPart(new THREE.BoxGeometry(0.92, 0.08, 0.38), mSeat, 0, 0.42, 0.04);
+        addPart(new THREE.BoxGeometry(0.92, 0.34, 0.07), mSeat, 0, 0.66, -0.14, -0.15, 0, 0);
+        addPart(new THREE.BoxGeometry(0.08, 0.42, 0.36), mLeg, -0.38, 0.21, 0.02);
+        addPart(new THREE.BoxGeometry(0.08, 0.42, 0.36), mLeg, 0.38, 0.21, 0.02);
+      } else if (itemId === 'decor_lamp') {
+        const mPost = mk(0x2d3436);
+        addPart(new THREE.CylinderGeometry(0.16, 0.22, 0.15, 8), mPost, 0, 0.075, 0);
+        addPart(new THREE.CylinderGeometry(0.05, 0.07, 1.65, 8), mPost, 0, 0.9, 0);
+        addPart(new THREE.BoxGeometry(0.28, 0.32, 0.28), paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.95, flatShading: true }), 0, 1.82, 0);
+        addPart(new THREE.ConeGeometry(0.24, 0.18, 4), mPost, 0, 2.05, 0, 0, Math.PI / 4, 0);
+      } else if (itemId === 'decor_scarecrow') {
+        const mPole = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x8d5524, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), mPole, 0, 0.75, 0);
+        addPart(new THREE.BoxGeometry(1.1, 0.08, 0.08), mPole, 0, 1.05, 0);
+        addPart(new THREE.CylinderGeometry(0.18, 0.24, 0.65, 8), mk(0x0984e3), 0, 0.85, 0);
+        addPart(new THREE.SphereGeometry(0.2, 8, 8), paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xfdcb6e, flatShading: true }), 0, 1.32, 0);
+        addPart(new THREE.ConeGeometry(0.34, 0.26, 8), mk(0xe17055), 0, 1.52, 0);
+      } else if (itemId === 'decor_sakura') {
+        const mTrunk = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x6d4c41, flatShading: true });
+        const mBlossom = mk(0xff9ff3);
+        addPart(new THREE.CylinderGeometry(0.14, 0.24, 1.4, 8), mTrunk, 0, 0.7, 0);
+        addPart(new THREE.SphereGeometry(0.85, 10, 10), mBlossom, 0, 1.75, 0);
+        addPart(new THREE.SphereGeometry(0.62, 8, 8), mBlossom, -0.52, 1.5, 0.25);
+        addPart(new THREE.SphereGeometry(0.6, 8, 8), mBlossom, 0.52, 1.55, -0.2);
+      } else if (itemId === 'decor_fountain') {
+        const mStone = mk(0xdfe6e9);
+        const mWater = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x00cec9, emissive: 0x0984e3, emissiveIntensity: 0.35, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.88, 0.96, 0.28, 14), mStone, 0, 0.14, 0);
+        addPart(new THREE.CylinderGeometry(0.76, 0.76, 0.3, 14), mWater, 0, 0.16, 0);
+        addPart(new THREE.CylinderGeometry(0.16, 0.22, 0.85, 10), mStone, 0, 0.55, 0);
+        addPart(new THREE.SphereGeometry(0.24, 10, 10), mWater, 0, 1.05, 0);
+      } else {
+        addPart(new THREE.BoxGeometry(0.6, 0.6, 0.6), mk(0xfdcb6e), 0, 0.3, 0);
+      }
+
+      return g;
+    }
+
+    function syncDecorsVisual() {
+      while (decorGroup.children.length > 0) decorGroup.remove(decorGroup.children[0]);
+      const farm = getActiveFarmData();
+      const decors = Array.isArray(farm.decors) ? farm.decors : [];
+      const paints = farm.paints || {};
+      const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
+
+      decors.forEach(d => {
+        const mesh = buildDecorMesh(d.itemId, d.uid, paints['decor_' + d.uid]);
+        mesh.position.set(Number(d.gx) || 0, baseY, Number(d.gz) || 0);
+        mesh.rotation.y = (Number(d.rot) || 0) * (Math.PI / 2);
+        mesh.userData.decorUid = d.uid;
+        decorGroup.add(mesh);
+      });
+      updateDecorModeBanner();
+    }
+
+    function getFarmDecorScore(farmData) {
+      const f = farmData || getActiveFarmData();
+      let score = 0;
+      (f.decors || []).forEach(d => {
+        const def = getDecorPaintDef(d.itemId);
+        score += Number(def && def.decorScore) || 10;
+      });
+      Object.values(f.paints || {}).forEach(pid => {
+        const pDef = getDecorPaintDef(pid);
+        score += (pDef && pDef.special && pDef.special !== 'standard') ? 30 : 10;
+      });
+      return score;
+    }
+
+    function buyDecorOrPaintItem(itemId) {
+      const it = getDecorPaintDef(itemId);
+      if (!it) return;
+      if (state.level < (Number(it.minLevel) || 1)) {
+        showFloatingText(`🔒 ต้องปลดล็อกที่ Lv.${it.minLevel}`, '#ff7675');
+        return;
+      }
+      if (state.coins < it.buyPrice) {
+        showFloatingText('💸 เหรียญไม่พอซื้อไอเทมนี้!', '#ff7675');
+        return;
+      }
+      state.coins -= it.buyPrice;
+      state.items[itemId] = (Number(state.items[itemId]) || 0) + 1;
+      SFX.playChime();
+      showFloatingText(`🛒 ซื้อ ${it.icon} ${it.name} เข้ากระเป๋าแล้ว!`, '#55efc4');
+      updateHUD();
+      renderShopDock();
+      scheduleAutoSave(true);
+    }
+
+    function selectDecorOrPaintToUse(mode, itemId) {
+      if (state.visitingFriend) {
+        showFloatingText('❌ ไม่สามารถตกแต่งหรือทาสีในฟาร์มเพื่อนได้', '#ff7675');
+        return;
+      }
+      if ((Number(state.items[itemId]) || 0) <= 0) {
+        showFloatingText('❌ ไอเทมในกระเป๋าหมดแล้ว กรุณาซื้อเพิ่มที่ร้านค้า', '#ff7675');
+        return;
+      }
+      state.activeAction = { mode, itemId };
+      decorEditState.selectedUid = null;
+      decorEditState.movingUid = null;
+      decorGridHelper.visible = (mode === 'decor');
+      renderShopDock();
+      updateDecorModeBanner();
+    }
+
+    function exitDecorOrPaintMode() {
+      state.activeAction = { mode: 'harvest', itemId: '' };
+      decorEditState.selectedUid = null;
+      decorEditState.movingUid = null;
+      decorGridHelper.visible = false;
+      updateDecorModeBanner();
+      renderShopDock();
+    }
+
+    function rotateActiveDecor() {
+      if (decorEditState.selectedUid) {
+        const target = (state.decors || []).find(d => d.uid === decorEditState.selectedUid);
+        if (target) {
+          target.rot = ((Number(target.rot) || 0) + 1) % 4;
+          SFX.playPop && SFX.playPop();
+          syncDecorsVisual();
+          scheduleAutoSave(true);
+          return;
+        }
+      }
+      decorEditState.rotation = (decorEditState.rotation + 1) % 4;
+      updateDecorModeBanner();
+    }
+
+    function startMoveSelectedDecor() {
+      if (!decorEditState.selectedUid) return;
+      decorEditState.movingUid = decorEditState.selectedUid;
+      showFloatingText('👆 แตะพื้นที่ว่างบนหญ้าเพื่อย้ายของตกแต่ง', '#74b9ff');
+      updateDecorModeBanner();
+    }
+
+    function storeSelectedDecorToBag() {
+      if (!decorEditState.selectedUid) return;
+      const idx = (state.decors || []).findIndex(d => d.uid === decorEditState.selectedUid);
+      if (idx === -1) return;
+      const removed = state.decors.splice(idx, 1)[0];
+      state.items[removed.itemId] = (Number(state.items[removed.itemId]) || 0) + 1;
+      if (state.paints) delete state.paints['decor_' + removed.uid];
+      decorEditState.selectedUid = null;
+      decorEditState.movingUid = null;
+      showFloatingText('📦 เก็บของตกแต่งเข้ากระเป๋าแล้ว', '#55efc4');
+      syncDecorsVisual();
+      renderShopDock();
+      scheduleAutoSave(true);
+    }
+
+    function updateDecorModeBanner() {
+      let banner = document.getElementById('decor-paint-banner');
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'decor-paint-banner';
+        banner.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:85;background:rgba(15,23,42,0.92);color:#fff;padding:8px 14px;border-radius:999px;font-size:12.5px;display:none;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,0.35);border:1.5px solid rgba(255,255,255,0.25);white-space:nowrap;max-width:94vw;overflow-x:auto;';
+        document.body.appendChild(banner);
+      }
+      const mode = state.activeAction && state.activeAction.mode;
+      if (state.visitingFriend || (mode !== 'decor' && mode !== 'paint')) {
+        banner.style.display = 'none';
+        decorGridHelper.visible = false;
+        return;
+      }
+      decorGridHelper.visible = (mode === 'decor');
+      banner.style.display = 'flex';
+      const def = getDecorPaintDef(state.activeAction.itemId) || { icon: '✨', name: 'เครื่องมือ' };
+      const qty = Number(state.items[state.activeAction.itemId]) || 0;
+
+      if (mode === 'paint') {
+        banner.innerHTML = `
+          <span>🖌️ ทาสี: <b style="color:#fde047;">${def.icon} ${def.name}</b> (เหลือ ${qty} ถัง) • แตะบ้าน/ขอบแปลง/ของตกแต่ง</span>
+          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
+        `;
+      } else {
+        const deg = decorEditState.rotation * 90;
+        const selControls = decorEditState.selectedUid
+          ? `<button onclick="startMoveSelectedDecor()" style="background:#0284c7;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">✋ ย้าย</button>
+             <button onclick="storeSelectedDecorToBag()" style="background:#f59e0b;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">📦 เก็บ</button>`
+          : '';
+        banner.innerHTML = `
+          <span>🪴 วาง: <b style="color:#6ee7b7;">${def.icon} ${def.name}</b> (${qty} ชิ้น)</span>
+          <button onclick="rotateActiveDecor()" style="background:#10b981;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">🔄 หมุน (${deg}°)</button>
+          ${selControls}
+          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
+        `;
+      }
+    }
+
+    function isValidDecorSpot(gx, gz, ignoreUid = null) {
+      if (Math.hypot(gx, gz) > 10.6) return false;
+      if (!Array.isArray(state.decors)) state.decors = [];
+      if (state.decors.some(d => d.uid !== ignoreUid && Math.abs(d.gx - gx) < 0.75 && Math.abs(d.gz - gz) < 0.75)) return false;
+
+      const pt = new THREE.Vector3(gx, (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0) + 0.3, gz);
+      if (typeof houseGroup !== 'undefined' && houseGroup) {
+        const hBox = new THREE.Box3().setFromObject(houseGroup).expandByScalar(0.35);
+        if (hBox.containsPoint(pt)) return false;
+      }
+      if (typeof plotObjects !== 'undefined' && Array.isArray(plotObjects)) {
+        for (let i = 0; i < plotObjects.length; i++) {
+          const pMesh = plotObjects[i] && plotObjects[i].soilMesh;
+          if (pMesh && Math.abs(pMesh.position.x - gx) < 1.25 && Math.abs(pMesh.position.z - gz) < 1.25) return false;
+        }
+      }
+      return true;
+    }
+
+    function handleDecorAndPaintRaycast(raycaster) {
+      if (state.visitingFriend) return false;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode !== 'paint' && mode !== 'decor') return false;
+
+      if (mode === 'paint') {
+        const paintId = state.activeAction.itemId;
+        if ((Number(state.items[paintId]) || 0) <= 0) {
+          showFloatingText('❌ ถังสีหมดแล้ว!', '#ff7675');
+          exitDecorOrPaintMode();
+          return true;
+        }
+        const paintables = [];
+        houseGroup.traverse(o => { if (o.isMesh && o.userData.paintTarget) paintables.push(o); });
+        decorGroup.traverse(o => { if (o.isMesh && o.userData.paintTarget) paintables.push(o); });
+        if (typeof plotObjects !== 'undefined') {
+          plotObjects.forEach((p, idx) => {
+            if (idx < state.unlockedPlots && p && p.frameMesh) paintables.push(p.frameMesh);
+          });
+        }
+        const hits = raycaster.intersectObjects(paintables, false);
+        if (hits.length === 0) return false;
+
+        const targetKey = hits[0].object.userData.paintTarget;
+        if (!state.paints || typeof state.paints !== 'object') state.paints = {};
+
+        if (paintId === 'paint_remover') {
+          if (!state.paints[targetKey]) {
+            showFloatingText('⚠️ จุดนี้ยังไม่ได้ทาสี', '#ffeaa7');
+            return true;
+          }
+          delete state.paints[targetKey];
+          state.items[paintId] -= 1;
+          showFloatingText('🧼 ล้างสีออกเรียบร้อย! (-1 ขวด)', '#74b9ff');
+        } else {
+          if (state.paints[targetKey] === paintId) {
+            showFloatingText('⚠️ จุดนี้เป็นสีนี้อยู่แล้ว', '#ffeaa7');
+            return true;
+          }
+          state.paints[targetKey] = paintId;
+          state.items[paintId] -= 1;
+          const pDef = getDecorPaintDef(paintId);
+          showFloatingText(`🎨 ทา${pDef ? pDef.name : 'สี'}สำเร็จ! (-1 ถัง)`, '#55efc4');
+        }
+        SFX.playChime();
+        syncPlotsVisual();
+        if ((Number(state.items[paintId]) || 0) <= 0) exitDecorOrPaintMode();
+        else { updateDecorModeBanner(); renderShopDock(); }
+        scheduleAutoSave(true);
+        return true;
+      }
+
+      if (mode === 'decor') {
+        const decorHits = raycaster.intersectObjects(decorGroup.children, true);
+        if (decorHits.length > 0 && !decorEditState.movingUid) {
+          const hitUid = decorHits[0].object.userData.decorUid;
+          decorEditState.selectedUid = (decorEditState.selectedUid === hitUid) ? null : hitUid;
+          showFloatingText(decorEditState.selectedUid ? '✨ เลือกของตกแต่งแล้ว (กดหมุน/ย้าย/เก็บ ด้านบน)' : 'ยกเลิกการเลือก', '#74b9ff');
+          updateDecorModeBanner();
+          return true;
+        }
+
+        const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
+        const hitPt = new THREE.Vector3();
+        if (!raycaster.ray.intersectPlane(groundPlane, hitPt)) return false;
+
+        const gx = Math.round(hitPt.x);
+        const gz = Math.round(hitPt.z);
+
+        if (decorEditState.movingUid) {
+          if (!isValidDecorSpot(gx, gz, decorEditState.movingUid)) {
+            showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
+            return true;
+          }
+          const target = state.decors.find(d => d.uid === decorEditState.movingUid);
+          if (target) { target.gx = gx; target.gz = gz; }
+          decorEditState.movingUid = null;
+          decorEditState.selectedUid = null;
+          showFloatingText('✅ ย้ายตำแหน่งเรียบร้อย!', '#55efc4');
+          syncDecorsVisual();
+          scheduleAutoSave(true);
+          return true;
+        }
+
+        const itemId = state.activeAction.itemId;
+        if ((Number(state.items[itemId]) || 0) <= 0) {
+          showFloatingText('❌ ของตกแต่งในกระเป๋าหมดแล้ว!', '#ff7675');
+          exitDecorOrPaintMode();
+          return true;
+        }
+        if (!isValidDecorSpot(gx, gz)) {
+          showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
+          return true;
+        }
+
+        if (!Array.isArray(state.decors)) state.decors = [];
+        state.decors.push({
+          uid: 'd_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          itemId,
+          gx,
+          gz,
+          rot: decorEditState.rotation
+        });
+        state.items[itemId] -= 1;
+        SFX.playChime();
+        showFloatingText('🏡 วางของตกแต่งสำเร็จ!', '#55efc4');
+        syncDecorsVisual();
+        if ((Number(state.items[itemId]) || 0) <= 0) exitDecorOrPaintMode();
+        else { updateDecorModeBanner(); renderShopDock(); }
+        scheduleAutoSave(true);
+        return true;
+      }
+      return false;
+    }
+
+    function renderDecorPaintShopTab(containerEl, targetCat) {
+      ensureDefaultDecorPaintItems();
+      const items = (state.shopItems || []).filter(it => it.active && it.category === targetCat);
+      containerEl.innerHTML = items.map(it => {
+        const ownedQty = Number(state.items[it.id]) || 0;
+        const unlockedLv = state.level >= (Number(it.minLevel) || 1);
+        const minLv = Math.max(1, Number(it.minLevel) || 1);
+        return `
+          <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyDecorOrPaintItem('${it.id}')">
+            <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${ownedQty > 0 ? 'ในกระเป๋า: ' + ownedQty : ''}</span></div>
+            <div class="item-desc">${it.desc || ''}</div>
+            <div class="item-foot">
+              <span class="price-tag">${Number(it.buyPrice).toLocaleString()} 🪙</span>
+              <button class="btn btn-sell" style="padding:3px 9px;font-size:11px;" onclick="event.stopPropagation(); buyDecorOrPaintItem('${it.id}')">${!unlockedLv ? '🔒 Lv.' + minLv : '🛒 ซื้อ'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDecorPaintBagTab(containerEl, targetCat) {
+      ensureDefaultDecorPaintItems();
+      const score = getFarmDecorScore(state);
+      const shopTarget = targetCat === 'decor' ? 'shop_decor' : 'shop_paint';
+      const ownedList = (state.shopItems || []).filter(it => it.category === targetCat && (Number(state.items[it.id]) || 0) > 0);
+
+      let html = `
+        <div class="item-card" style="border:2px solid #a855f7;background:linear-gradient(135deg,#faf5ff,#f3e8ff);">
+          <div class="item-head"><span>✨ คะแนนความสวยงามสวน</span><span class="own-tag" style="background:#9333ea;color:#fff;">${score.toLocaleString()} แต้ม</span></div>
+          <div class="item-desc">วางของตกแต่งและทาสีบ้าน/แปลงผัก เพื่อเพิ่มคะแนนโชว์เพื่อนที่มาเยี่ยมเกาะ!</div>
+        </div>
+      `;
+
+      html += ownedList.map(it => {
+        const qty = Number(state.items[it.id]) || 0;
+        const isSelected = state.activeAction.mode === targetCat && state.activeAction.itemId === it.id;
+        return `
+          <div class="item-card ${isSelected ? 'selected' : ''}" onclick="selectDecorOrPaintToUse('${targetCat}', '${it.id}')">
+            <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag" style="background:#dcfce7;color:#15803d;">มี ${qty}</span></div>
+            <div class="item-desc">${it.desc || ''}</div>
+            <div class="item-foot">
+              <span style="font-size:11px;color:#0284c7;font-weight:700;">${isSelected ? '✅ กำลังถือใช้งาน' : (targetCat === 'decor' ? '👆 คลิกเพื่อวางในสวน' : '🖌️ คลิกเพื่อเริ่มทาสี')}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      html += `
+        <div class="item-card" style="border:2px dashed #f97316;background:#fff7ed;" onclick="switchDockMode('shop', '${shopTarget}')">
+          <div class="item-head"><span>➕ ซื้อ${targetCat === 'decor' ? 'ของตกแต่ง' : 'ถังสี'}เพิ่ม</span><span class="price-tag">🏪 ไปร้านค้า</span></div>
+          <div class="item-desc">${ownedList.length === 0 ? 'ยังไม่มีไอเทมในกระเป๋า คลิกเพื่อเลือกซื้อที่ร้านค้า' : 'เลือกซื้อแบบและสีพิเศษเพิ่มเติมในร้านค้า'}</div>
+        </div>
+      `;
+      containerEl.innerHTML = html;
+    }
+
+    function injectDecorPaintAdminOptions() {
+      document.querySelectorAll('select').forEach(sel => {
+        if (sel.dataset.decorPaintInjected === '1') return;
+        const hasSeedOpt = Array.from(sel.options).some(o => o.value === 'seed');
+        if (!hasSeedOpt) return;
+        sel.dataset.decorPaintInjected = '1';
+        [
+          { val: 'decor', text: '🏡 ตกแต่งสวน (decor)' },
+          { val: 'paint', text: '🎨 สีทาบ้าน (paint)' }
+        ].forEach(opt => {
+          if (!Array.from(sel.options).some(o => o.value === opt.val)) {
+            const el = document.createElement('option');
+            el.value = opt.val;
+            el.textContent = opt.text;
+            sel.appendChild(el);
+          }
+        });
+      });
+    }
+    ensureDefaultDecorPaintItems();
+
 
     syncPlotsVisual();
     animate();
