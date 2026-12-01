@@ -5917,14 +5917,51 @@ function enterGame(res) {
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
 
-    renderer.domElement.addEventListener('pointerdown', e => { SFX.init(); downPos = { x: e.clientX, y: e.clientY }; });
-    renderer.domElement.addEventListener('pointerup', e => {
-      if (!state.loggedIn || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 15) return;
+    function updatePointerFromEvent(e) {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+    }
 
+    renderer.domElement.addEventListener('pointerdown', e => {
+      SFX.init();
+      downPos = { x: e.clientX, y: e.clientY };
+      if (!state.loggedIn || state.visitingFriend) return;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode === 'decor' || mode === 'decor_manage') {
+        updatePointerFromEvent(e);
+        if (typeof handleDecorPointerDown === 'function' && handleDecorPointerDown(raycaster)) {
+          if (typeof controls !== 'undefined') controls.enabled = false;
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (!state.loggedIn || state.visitingFriend) return;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode === 'decor' || mode === 'decor_manage') {
+        updatePointerFromEvent(e);
+        if (typeof handleDecorPointerMove === 'function') {
+          handleDecorPointerMove(raycaster, Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y));
+        }
+      }
+    });
+
+    function releaseDecorDragLock() {
+      if (typeof controls !== 'undefined' && !controls.enabled) controls.enabled = true;
+      if (typeof decorEditState !== 'undefined') decorEditState.isDragging = false;
+    }
+    renderer.domElement.addEventListener('pointercancel', releaseDecorDragLock);
+
+    renderer.domElement.addEventListener('pointerup', e => {
+      const wasDraggingDecor = !!(typeof decorEditState !== 'undefined' && decorEditState.isDragging && decorEditState.dragMoved);
+      releaseDecorDragLock();
+      if (!state.loggedIn) return;
+      if (wasDraggingDecor) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 15) return;
+
+      updatePointerFromEvent(e);
       if (raycaster.intersectObjects(robotClickableMeshes, false).length > 0) { openRobotQuiz(); return; }
       if (typeof handleDecorAndPaintRaycast === 'function' && handleDecorAndPaintRaycast(raycaster)) return;
       const pHits = raycaster.intersectObjects(clickablePlotMeshes, false);
@@ -6329,6 +6366,123 @@ function enterGame(res) {
       return g;
     }
 
+      let decorGhostGroup = null;
+
+    function ensureDecorGhostGroup() {
+      if (!decorGhostGroup) {
+        decorGhostGroup = new THREE.Group();
+        const parent = (typeof decorGroup !== 'undefined' && decorGroup.parent) ? decorGroup.parent : scene;
+        parent.add(decorGhostGroup);
+      }
+      return decorGhostGroup;
+    }
+
+    function findDecorUidFromObject(obj) {
+      let cur = obj;
+      while (cur) {
+        if (cur.userData && cur.userData.decorUid) return cur.userData.decorUid;
+        cur = cur.parent;
+      }
+      return null;
+    }
+
+    function createGhostPreviewMesh(itemId, paintId, isValid) {
+      const ghost = buildDecorMesh(itemId, 'ghost_preview', paintId);
+      const tintColor = isValid ? 0x10b981 : 0xef4444;
+      const emissiveColor = isValid ? 0x059669 : 0xdc2626;
+      ghost.traverse(o => {
+        if (o.isMesh) {
+          o.material = new THREE.MeshStandardMaterial({
+            color: tintColor,
+            emissive: emissiveColor,
+            emissiveIntensity: 0.55,
+            transparent: true,
+            opacity: 0.62,
+            roughness: 0.4,
+            depthWrite: false
+          });
+          o.userData.isGhostMesh = true;
+        }
+      });
+      const pad = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.58, 24),
+        new THREE.MeshBasicMaterial({ color: tintColor, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.y = 0.03;
+      pad.userData.isGhostMesh = true;
+      ghost.add(pad);
+      return ghost;
+    }
+
+    function createSelectionRingMesh() {
+      const ringGroup = new THREE.Group();
+      const outer = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.72, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+      );
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.y = 0.035;
+      const inner = new THREE.Mesh(
+        new THREE.CircleGeometry(0.54, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.22 })
+      );
+      inner.rotation.x = -Math.PI / 2;
+      inner.position.y = 0.025;
+      ringGroup.add(outer, inner);
+      return ringGroup;
+    }
+
+    function updateDecorGhostVisual() {
+      const gGroup = ensureDecorGhostGroup();
+      while (gGroup.children.length > 0) gGroup.remove(gGroup.children[0]);
+
+      if (state.visitingFriend) return;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode !== 'decor' && mode !== 'decor_manage') return;
+
+      const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
+      const paints = state.paints || {};
+
+      // 1. วาดวงแหวนเรืองแสงใต้ของตกแต่งที่กำลังถูกเลือก
+      if (decorEditState.selectedUid && !decorEditState.movingUid) {
+        const selItem = (state.decors || []).find(d => d.uid === decorEditState.selectedUid);
+        if (selItem) {
+          const ring = createSelectionRingMesh();
+          ring.position.set(Number(selItem.gx) || 0, baseY, Number(selItem.gz) || 0);
+          gGroup.add(ring);
+        }
+      }
+
+      // 2. วาดร่างโปร่งแสงเขียว/แดง (ตอนกำลังวางของใหม่ หรือกำลังย้ายของเดิม)
+      if (decorEditState.hasPreview) {
+        let previewItemId = null;
+        let previewPaintId = null;
+        let ignoreUid = null;
+
+        if (decorEditState.movingUid) {
+          const movingItem = (state.decors || []).find(d => d.uid === decorEditState.movingUid);
+          if (movingItem) {
+            previewItemId = movingItem.itemId;
+            previewPaintId = paints['decor_' + movingItem.uid];
+            ignoreUid = movingItem.uid;
+          }
+        } else if (mode === 'decor' && state.activeAction.itemId) {
+          previewItemId = state.activeAction.itemId;
+        }
+
+        if (previewItemId) {
+          const gx = Math.round(Number(decorEditState.previewGx) || 0);
+          const gz = Math.round(Number(decorEditState.previewGz) || 0);
+          const valid = isValidDecorSpot(gx, gz, ignoreUid);
+          const ghost = createGhostPreviewMesh(previewItemId, previewPaintId, valid);
+          ghost.position.set(gx, baseY + 0.04, gz);
+          ghost.rotation.y = (Number(decorEditState.rotation) || 0) * (Math.PI / 2);
+          gGroup.add(ghost);
+        }
+      }
+    }
+
     function syncDecorsVisual() {
       while (decorGroup.children.length > 0) decorGroup.remove(decorGroup.children[0]);
       const farm = getActiveFarmData();
@@ -6341,8 +6495,22 @@ function enterGame(res) {
         mesh.position.set(Number(d.gx) || 0, baseY, Number(d.gz) || 0);
         mesh.rotation.y = (Number(d.rot) || 0) * (Math.PI / 2);
         mesh.userData.decorUid = d.uid;
+        mesh.traverse(child => { child.userData.decorUid = d.uid; });
+
+        // ทำให้ชิ้นที่กำลังยกย้ายโปร่งแสงจางลงในจุดเดิม
+        if (!state.visitingFriend && decorEditState.movingUid === d.uid) {
+          mesh.traverse(o => {
+            if (o.isMesh && o.material) {
+              o.material = o.material.clone();
+              o.material.transparent = true;
+              o.material.opacity = 0.25;
+            }
+          });
+        }
         decorGroup.add(mesh);
       });
+
+      updateDecorGhostVisual();
       updateDecorModeBanner();
     }
 
@@ -6392,40 +6560,83 @@ function enterGame(res) {
       state.activeAction = { mode, itemId };
       decorEditState.selectedUid = null;
       decorEditState.movingUid = null;
+      decorEditState.hasPreview = false;
       decorGridHelper.visible = (mode === 'decor');
       renderShopDock();
-      updateDecorModeBanner();
+      syncDecorsVisual();
+    }
+
+    function enterDecorManageMode() {
+      if (state.visitingFriend) {
+        showFloatingText('❌ ไม่สามารถจัดสวนในฟาร์มเพื่อนได้', '#ff7675');
+        return;
+      }
+      state.activeAction = { mode: 'decor_manage', itemId: '' };
+      decorEditState.selectedUid = null;
+      decorEditState.movingUid = null;
+      decorEditState.hasPreview = false;
+      decorGridHelper.visible = true;
+      renderShopDock();
+      syncDecorsVisual();
+      showFloatingText('🛠️ แตะของตกแต่งบนเกาะเพื่อเลือกย้ายหรือหมุน', '#74b9ff');
     }
 
     function exitDecorOrPaintMode() {
       state.activeAction = { mode: 'harvest', itemId: '' };
       decorEditState.selectedUid = null;
       decorEditState.movingUid = null;
+      decorEditState.hasPreview = false;
+      decorEditState.isDragging = false;
       decorGridHelper.visible = false;
-      updateDecorModeBanner();
+      syncDecorsVisual();
       renderShopDock();
     }
 
     function rotateActiveDecor() {
-      if (decorEditState.selectedUid) {
+      if (decorEditState.selectedUid && !decorEditState.movingUid) {
         const target = (state.decors || []).find(d => d.uid === decorEditState.selectedUid);
         if (target) {
           target.rot = ((Number(target.rot) || 0) + 1) % 4;
+          decorEditState.rotation = target.rot;
           SFX.playPop && SFX.playPop();
           syncDecorsVisual();
           scheduleAutoSave(true);
           return;
         }
       }
-      decorEditState.rotation = (decorEditState.rotation + 1) % 4;
+      decorEditState.rotation = ((Number(decorEditState.rotation) || 0) + 1) % 4;
+      SFX.playPop && SFX.playPop();
+      updateDecorGhostVisual();
       updateDecorModeBanner();
     }
 
     function startMoveSelectedDecor() {
       if (!decorEditState.selectedUid) return;
-      decorEditState.movingUid = decorEditState.selectedUid;
-      showFloatingText('👆 แตะพื้นที่ว่างบนหญ้าเพื่อย้ายของตกแต่ง', '#74b9ff');
-      updateDecorModeBanner();
+      const target = (state.decors || []).find(d => d.uid === decorEditState.selectedUid);
+      if (!target) return;
+      decorEditState.movingUid = target.uid;
+      decorEditState.rotation = Number(target.rot) || 0;
+      decorEditState.previewGx = Number(target.gx) || 0;
+      decorEditState.previewGz = Number(target.gz) || 0;
+      decorEditState.hasPreview = true;
+      showFloatingText('✋ ลากหรือแตะจุดใหม่บนหญ้า แล้วกด "✅ วางตรงนี้"', '#74b9ff');
+      syncDecorsVisual();
+    }
+
+    function cancelDecorMoveOrSelection() {
+      if (decorEditState.movingUid) {
+        decorEditState.movingUid = null;
+        decorEditState.hasPreview = false;
+        syncDecorsVisual();
+        return;
+      }
+      if (decorEditState.selectedUid) {
+        decorEditState.selectedUid = null;
+        decorEditState.hasPreview = false;
+        syncDecorsVisual();
+        return;
+      }
+      exitDecorOrPaintMode();
     }
 
     function storeSelectedDecorToBag() {
@@ -6437,49 +6648,173 @@ function enterGame(res) {
       if (state.paints) delete state.paints['decor_' + removed.uid];
       decorEditState.selectedUid = null;
       decorEditState.movingUid = null;
+      decorEditState.hasPreview = false;
       showFloatingText('📦 เก็บของตกแต่งเข้ากระเป๋าแล้ว', '#55efc4');
       syncDecorsVisual();
       renderShopDock();
       scheduleAutoSave(true);
     }
 
+    function confirmDecorPreviewPlacement() {
+      if (!decorEditState.hasPreview) {
+        showFloatingText('👆 แตะเลือกตำแหน่งบนพื้นหญ้าก่อนนะ!', '#ffeaa7');
+        return false;
+      }
+      const gx = Math.round(Number(decorEditState.previewGx) || 0);
+      const gz = Math.round(Number(decorEditState.previewGz) || 0);
+
+      // กรณีที่ 1: ยืนยันการย้ายตำแหน่งของเดิม
+      if (decorEditState.movingUid) {
+        if (!isValidDecorSpot(gx, gz, decorEditState.movingUid)) {
+          showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
+          return true;
+        }
+        const target = (state.decors || []).find(d => d.uid === decorEditState.movingUid);
+        if (target) {
+          target.gx = gx;
+          target.gz = gz;
+          target.rot = Number(decorEditState.rotation) || 0;
+        }
+        decorEditState.movingUid = null;
+        decorEditState.hasPreview = false;
+        SFX.playChime();
+        showFloatingText('✅ ย้ายตำแหน่งเรียบร้อย!', '#55efc4');
+        syncDecorsVisual();
+        scheduleAutoSave(true);
+        return true;
+      }
+
+      // กรณีที่ 2: ยืนยันการวางของใหม่จากกระเป๋า
+      const mode = state.activeAction && state.activeAction.mode;
+      const itemId = state.activeAction && state.activeAction.itemId;
+      if (mode !== 'decor' || !itemId) return false;
+
+      if ((Number(state.items[itemId]) || 0) <= 0) {
+        showFloatingText('❌ ของตกแต่งในกระเป๋าหมดแล้ว!', '#ff7675');
+        exitDecorOrPaintMode();
+        return true;
+      }
+      if (!isValidDecorSpot(gx, gz)) {
+        showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
+        return true;
+      }
+
+      if (!Array.isArray(state.decors)) state.decors = [];
+      state.decors.push({
+        uid: 'd_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        itemId,
+        gx,
+        gz,
+        rot: Number(decorEditState.rotation) || 0
+      });
+      state.items[itemId] -= 1;
+      SFX.playChime();
+      showFloatingText('🏡 วางของตกแต่งสำเร็จ!', '#55efc4');
+      if ((Number(state.items[itemId]) || 0) <= 0) {
+        exitDecorOrPaintMode();
+      } else {
+        syncDecorsVisual();
+        renderShopDock();
+      }
+      scheduleAutoSave(true);
+      return true;
+    }
+
     function updateDecorModeBanner() {
+      // ปุ่มลอย "🛠️ จัดการของตกแต่ง" บนหน้าจอฟาร์มปกติ
+      let manageBtn = document.getElementById('btn-manage-decors-hud');
+      if (!manageBtn) {
+        manageBtn = document.createElement('button');
+        manageBtn.id = 'btn-manage-decors-hud';
+        manageBtn.onclick = enterDecorManageMode;
+        manageBtn.style.cssText = 'position:fixed;bottom:92px;left:14px;z-index:70;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;border:1.5px solid rgba(255,255,255,0.28);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,0.32);display:none;align-items:center;gap:6px;';
+        manageBtn.innerHTML = '🛠️ จัดการของตกแต่ง';
+        document.body.appendChild(manageBtn);
+      }
+
       let banner = document.getElementById('decor-paint-banner');
       if (!banner) {
         banner = document.createElement('div');
         banner.id = 'decor-paint-banner';
-        banner.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:85;background:rgba(15,23,42,0.92);color:#fff;padding:8px 14px;border-radius:999px;font-size:12.5px;display:none;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,0.35);border:1.5px solid rgba(255,255,255,0.25);white-space:nowrap;max-width:94vw;overflow-x:auto;';
+        banner.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:85;background:rgba(15,23,42,0.94);color:#fff;padding:8px 14px;border-radius:999px;font-size:12.5px;display:none;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,0.4);border:1.5px solid rgba(255,255,255,0.28);white-space:nowrap;max-width:95vw;overflow-x:auto;';
         document.body.appendChild(banner);
       }
+
       const mode = state.activeAction && state.activeAction.mode;
-      if (state.visitingFriend || (mode !== 'decor' && mode !== 'paint')) {
+      const inBuildMode = (mode === 'decor' || mode === 'decor_manage' || mode === 'paint');
+      manageBtn.style.display = (state.loggedIn && !state.visitingFriend && !inBuildMode) ? 'flex' : 'none';
+
+      if (state.visitingFriend || !inBuildMode) {
         banner.style.display = 'none';
         decorGridHelper.visible = false;
         return;
       }
-      decorGridHelper.visible = (mode === 'decor');
+
+      decorGridHelper.visible = (mode === 'decor' || mode === 'decor_manage');
       banner.style.display = 'flex';
-      const def = getDecorPaintDef(state.activeAction.itemId) || { icon: '✨', name: 'เครื่องมือ' };
-      const qty = Number(state.items[state.activeAction.itemId]) || 0;
 
       if (mode === 'paint') {
+        const def = getDecorPaintDef(state.activeAction.itemId) || { icon: '🎨', name: 'สี' };
+        const qty = Number(state.items[state.activeAction.itemId]) || 0;
         banner.innerHTML = `
           <span>🖌️ ทาสี: <b style="color:#fde047;">${def.icon} ${def.name}</b> (เหลือ ${qty} ถัง) • แตะบ้าน/ขอบแปลง/ของตกแต่ง</span>
-          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
+          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
         `;
-      } else {
-        const deg = decorEditState.rotation * 90;
-        const selControls = decorEditState.selectedUid
-          ? `<button onclick="startMoveSelectedDecor()" style="background:#0284c7;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">✋ ย้าย</button>
-             <button onclick="storeSelectedDecorToBag()" style="background:#f59e0b;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">📦 เก็บ</button>`
-          : '';
-        banner.innerHTML = `
-          <span>🪴 วาง: <b style="color:#6ee7b7;">${def.icon} ${def.name}</b> (${qty} ชิ้น)</span>
-          <button onclick="rotateActiveDecor()" style="background:#10b981;color:#fff;border:none;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">🔄 หมุน (${deg}°)</button>
-          ${selControls}
-          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
-        `;
+        return;
       }
+
+      const deg = (Number(decorEditState.rotation) || 0) * 90;
+
+      // แถบเครื่องมือตอนกำลังลากย้ายตำแหน่งของเดิม
+      if (decorEditState.movingUid) {
+        const target = (state.decors || []).find(d => d.uid === decorEditState.movingUid);
+        const tDef = target ? (getDecorPaintDef(target.itemId) || { icon: '🪴', name: 'ของตกแต่ง' }) : { icon: '🪴', name: 'ของตกแต่ง' };
+        banner.innerHTML = `
+          <span>✋ ย้าย: <b style="color:#38bdf8;">${tDef.icon} ${tDef.name}</b></span>
+          <button onclick="rotateActiveDecor()" style="background:#0284c7;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 หมุน (${deg}°)</button>
+          <button onclick="confirmDecorPreviewPlacement()" style="background:#10b981;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">✅ วางตรงนี้</button>
+          <button onclick="cancelDecorMoveOrSelection()" style="background:#64748b;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">↩️ ยกเลิก</button>
+        `;
+        return;
+      }
+
+      // แถบเครื่องมือตอนแตะเลือกของตกแต่งที่วางไว้แล้ว
+      if (decorEditState.selectedUid) {
+        const target = (state.decors || []).find(d => d.uid === decorEditState.selectedUid);
+        const tDef = target ? (getDecorPaintDef(target.itemId) || { icon: '🪴', name: 'ของตกแต่ง' }) : { icon: '🪴', name: 'ของตกแต่ง' };
+        const tDeg = ((Number(target && target.rot) || 0) * 90);
+        banner.innerHTML = `
+          <span>✨ เลือก: <b style="color:#fde047;">${tDef.icon} ${tDef.name}</b></span>
+          <button onclick="startMoveSelectedDecor()" style="background:#0284c7;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">✋ ย้าย</button>
+          <button onclick="rotateActiveDecor()" style="background:#8b5cf6;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 หมุน (${tDeg}°)</button>
+          <button onclick="storeSelectedDecorToBag()" style="background:#f59e0b;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🎒 เก็บ</button>
+          <button onclick="cancelDecorMoveOrSelection()" style="background:#475569;color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:700;cursor:pointer;">ยกเลิก</button>
+          <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">✅ เสร็จสิ้น</button>
+        `;
+        return;
+      }
+
+      // แถบเครื่องมือโหมดจัดการของตกแต่ง (ยังไม่ได้เลือกชิ้นไหน)
+      if (mode === 'decor_manage') {
+        banner.innerHTML = `
+          <span>🛠️ <b style="color:#38bdf8;">จัดการของตกแต่ง</b> • แตะชิ้นที่วางแล้วเพื่อย้าย/หมุน/เก็บ</span>
+          <button onclick="exitDecorOrPaintMode()" style="background:#10b981;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">✅ เสร็จสิ้น</button>
+        `;
+        return;
+      }
+
+      // แถบเครื่องมือตอนกำลังเลือกของจากกระเป๋ามาวางใหม่
+      const def = getDecorPaintDef(state.activeAction.itemId) || { icon: '🪴', name: 'ของตกแต่ง' };
+      const qty = Number(state.items[state.activeAction.itemId]) || 0;
+      const confirmBtn = decorEditState.hasPreview
+        ? `<button onclick="confirmDecorPreviewPlacement()" style="background:#10b981;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">✅ วางตรงนี้</button>`
+        : '';
+      banner.innerHTML = `
+        <span>🪴 วาง: <b style="color:#6ee7b7;">${def.icon} ${def.name}</b> (${qty} ชิ้น)</span>
+        <button onclick="rotateActiveDecor()" style="background:#0284c7;color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 หมุน (${deg}°)</button>
+        ${confirmBtn}
+        <button onclick="exitDecorOrPaintMode()" style="background:#ef4444;color:#fff;border:none;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">❌ ออก</button>
+      `;
     }
 
     function isValidDecorSpot(gx, gz, ignoreUid = null) {
@@ -6501,10 +6836,70 @@ function enterGame(res) {
       return true;
     }
 
+    function handleDecorPointerDown(raycaster) {
+      if (state.visitingFriend) return false;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode !== 'decor' && mode !== 'decor_manage') return false;
+
+      // 1. ถ้ากดโดนร่างโปร่งแสงที่กำลังวาง/ย้ายอยู่ -> เริ่มลากและล็อกมุมกล้องทันที
+      if (decorGhostGroup && decorEditState.hasPreview) {
+        const ghostHits = raycaster.intersectObjects(decorGhostGroup.children, true);
+        if (ghostHits.length > 0) {
+          decorEditState.isDragging = true;
+          decorEditState.dragMoved = false;
+          return true;
+        }
+      }
+
+      // 2. ถ้ากดโดนของตกแต่งชิ้นที่กำลังถูกเลือกอยู่ -> เข้าโหมดลากย้ายทันทีพร้อมล็อกกล้อง
+      if (decorEditState.selectedUid && !decorEditState.movingUid) {
+        const decorHits = raycaster.intersectObjects(decorGroup.children, true);
+        if (decorHits.length > 0 && findDecorUidFromObject(decorHits[0].object) === decorEditState.selectedUid) {
+          startMoveSelectedDecor();
+          decorEditState.isDragging = true;
+          decorEditState.dragMoved = false;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function handleDecorPointerMove(raycaster, dragDist) {
+      if (state.visitingFriend) return;
+      const mode = state.activeAction && state.activeAction.mode;
+      if (mode !== 'decor' && mode !== 'decor_manage') return;
+
+      const isPlacingNew = (mode === 'decor' && !decorEditState.selectedUid && !decorEditState.movingUid);
+      const isMovingOrDragging = !!(decorEditState.movingUid || decorEditState.isDragging);
+      if (!isPlacingNew && !isMovingOrDragging) return;
+
+      if (decorEditState.isDragging && dragDist > 6) {
+        decorEditState.dragMoved = true;
+      }
+
+      const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
+      const hitPt = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(groundPlane, hitPt)) return;
+
+      const gx = Math.round(hitPt.x);
+      const gz = Math.round(hitPt.z);
+      if (Math.hypot(gx, gz) > 12.5) return;
+
+      const changed = (!decorEditState.hasPreview || decorEditState.previewGx !== gx || decorEditState.previewGz !== gz);
+      decorEditState.previewGx = gx;
+      decorEditState.previewGz = gz;
+      decorEditState.hasPreview = true;
+      if (changed) {
+        updateDecorGhostVisual();
+        updateDecorModeBanner();
+      }
+    }
+
     function handleDecorAndPaintRaycast(raycaster) {
       if (state.visitingFriend) return false;
       const mode = state.activeAction && state.activeAction.mode;
-      if (mode !== 'paint' && mode !== 'decor') return false;
+      if (mode !== 'paint' && mode !== 'decor' && mode !== 'decor_manage') return false;
 
       if (mode === 'paint') {
         const paintId = state.activeAction.itemId;
@@ -6553,69 +6948,64 @@ function enterGame(res) {
         return true;
       }
 
-      if (mode === 'decor') {
-        const decorHits = raycaster.intersectObjects(decorGroup.children, true);
-        if (decorHits.length > 0 && !decorEditState.movingUid) {
-          const hitUid = decorHits[0].object.userData.decorUid;
-          decorEditState.selectedUid = (decorEditState.selectedUid === hitUid) ? null : hitUid;
-          showFloatingText(decorEditState.selectedUid ? '✨ เลือกของตกแต่งแล้ว (กดหมุน/ย้าย/เก็บ ด้านบน)' : 'ยกเลิกการเลือก', '#74b9ff');
-          updateDecorModeBanner();
-          return true;
+      // โหมดวางของตกแต่ง (decor) หรือ โหมดจัดการของตกแต่ง (decor_manage)
+      const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
+      const hitPt = new THREE.Vector3();
+      const hasGroundHit = raycaster.ray.intersectPlane(groundPlane, hitPt);
+      const gx = hasGroundHit ? Math.round(hitPt.x) : 0;
+      const gz = hasGroundHit ? Math.round(hitPt.z) : 0;
+
+      // 1. ถ้ากำลังย้ายตำแหน่งของเดิมอยู่
+      if (decorEditState.movingUid) {
+        if (!hasGroundHit) return false;
+        // ถ้าแตะซ้ำช่องเดิมที่เป็นสีเขียวอยู่แล้ว = ยืนยันวางทันที
+        if (decorEditState.hasPreview && decorEditState.previewGx === gx && decorEditState.previewGz === gz) {
+          return confirmDecorPreviewPlacement();
         }
-
-        const baseY = (typeof houseGroup !== 'undefined' ? houseGroup.position.y : 0);
-        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
-        const hitPt = new THREE.Vector3();
-        if (!raycaster.ray.intersectPlane(groundPlane, hitPt)) return false;
-
-        const gx = Math.round(hitPt.x);
-        const gz = Math.round(hitPt.z);
-
-        if (decorEditState.movingUid) {
-          if (!isValidDecorSpot(gx, gz, decorEditState.movingUid)) {
-            showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
-            return true;
-          }
-          const target = state.decors.find(d => d.uid === decorEditState.movingUid);
-          if (target) { target.gx = gx; target.gz = gz; }
-          decorEditState.movingUid = null;
-          decorEditState.selectedUid = null;
-          showFloatingText('✅ ย้ายตำแหน่งเรียบร้อย!', '#55efc4');
-          syncDecorsVisual();
-          scheduleAutoSave(true);
-          return true;
-        }
-
-        const itemId = state.activeAction.itemId;
-        if ((Number(state.items[itemId]) || 0) <= 0) {
-          showFloatingText('❌ ของตกแต่งในกระเป๋าหมดแล้ว!', '#ff7675');
-          exitDecorOrPaintMode();
-          return true;
-        }
-        if (!isValidDecorSpot(gx, gz)) {
-          showFloatingText('⚠️ วางจุดนี้ไม่ได้ (ติดบ้าน/แปลงผัก/ขอบเกาะ)', '#ff7675');
-          return true;
-        }
-
-        if (!Array.isArray(state.decors)) state.decors = [];
-        state.decors.push({
-          uid: 'd_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-          itemId,
-          gx,
-          gz,
-          rot: decorEditState.rotation
-        });
-        state.items[itemId] -= 1;
-        SFX.playChime();
-        showFloatingText('🏡 วางของตกแต่งสำเร็จ!', '#55efc4');
+        // ย้ายร่างโปร่งแสงไปจุดใหม่ที่แตะเพื่อให้ผู้เล่นดูสีเขียว/แดงก่อนกดวาง
+        decorEditState.previewGx = gx;
+        decorEditState.previewGz = gz;
+        decorEditState.hasPreview = true;
         syncDecorsVisual();
-        if ((Number(state.items[itemId]) || 0) <= 0) exitDecorOrPaintMode();
-        else { updateDecorModeBanner(); renderShopDock(); }
-        scheduleAutoSave(true);
         return true;
       }
-      return false;
+
+      // 2. ตรวจว่าแตะโดนของตกแต่งที่วางอยู่บนเกาะหรือไม่ (เพื่อเลือก/ย้าย/หมุน/เก็บ)
+      const decorHits = raycaster.intersectObjects(decorGroup.children, true);
+      if (decorHits.length > 0) {
+        const hitUid = findDecorUidFromObject(decorHits[0].object);
+        if (hitUid) {
+          decorEditState.selectedUid = (decorEditState.selectedUid === hitUid) ? null : hitUid;
+          decorEditState.hasPreview = false;
+          SFX.playPop && SFX.playPop();
+          syncDecorsVisual();
+          return true;
+        }
+      }
+
+      // 3. ถ้าอยู่ในโหมดจัดการแล้วแตะพื้นที่ว่าง = ยกเลิกการเลือกชิ้นปัจจุบัน
+      if (mode === 'decor_manage') {
+        if (decorEditState.selectedUid) {
+          decorEditState.selectedUid = null;
+          syncDecorsVisual();
+          return true;
+        }
+        return false;
+      }
+
+      // 4. โหมดวางของใหม่จากกระเป๋า (mode === 'decor')
+      if (!hasGroundHit) return false;
+      if (decorEditState.hasPreview && decorEditState.previewGx === gx && decorEditState.previewGz === gz) {
+        return confirmDecorPreviewPlacement();
+      }
+      decorEditState.previewGx = gx;
+      decorEditState.previewGz = gz;
+      decorEditState.hasPreview = true;
+      syncDecorsVisual();
+      return true;
     }
+
 
     function renderDecorPaintShopTab(containerEl, targetCat) {
       ensureDefaultDecorPaintItems();
