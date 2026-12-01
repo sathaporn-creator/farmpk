@@ -10806,7 +10806,95 @@ window.toggleMinimizeEventHud = function(e, eventId, minimize) {
       </div>
     `;
   }
+function syncResponsiveHudPositions() {
+    function findVisibleBox(keyword, maxWidth) {
+      const nodes = document.querySelectorAll('button, div, span, a');
+      let best = null;
+      for (const el of nodes) {
+        const txt = (el.textContent || '').trim();
+        if (!txt.includes(keyword)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (maxWidth && r.width > maxWidth) continue;
+        if (!best || (r.width * r.height) < (best.rect.width * best.rect.height)) {
+          best = { el, rect: r };
+        }
+      }
+      return best;
+    }
 
+    // 1. จัดปุ่ม "Hall of Fame" (ขวาบน) ให้ตรงระดับเดียวกับ "สเตตัสฟาร์ม" (ซ้ายบน) ทั้งในคอมและมือถือ
+    const statsInfo = findVisibleBox('สเตตัสฟาร์ม', 260);
+    const hofRoot = document.getElementById('hof-floating-root');
+    if (statsInfo && hofRoot) {
+      const targetTop = Math.round(statsInfo.rect.top);
+      if (targetTop > 40 && targetTop < 220) {
+        hofRoot.style.setProperty('top', targetTop + 'px', 'important');
+        hofRoot.style.setProperty('right', '12px', 'important');
+      }
+    }
+
+    // 2. วางป้ายอีเวนต์ไว้ใต้ "สเตตัสฟาร์ม" เสมอ (ไม่ชนแถวบนทั้งในคอมและมือถือ)
+    const hud = document.getElementById('pk-event-hud');
+    if (hud) {
+      let statsBottom = statsInfo ? statsInfo.rect.bottom : 128;
+      if (statsInfo) {
+        let box = statsInfo.el;
+        while (box && box !== document.body && getComputedStyle(box).position !== 'fixed') {
+          box = box.parentElement;
+        }
+        if (box && box !== document.body) {
+          const br = box.getBoundingClientRect();
+          if (br.bottom > statsBottom && br.height < 260) statsBottom = br.bottom;
+        }
+      }
+      const safeTop = Math.max(96, Math.round(statsBottom + 8));
+      hud.style.setProperty('top', safeTop + 'px', 'important');
+      hud.style.setProperty('left', '12px', 'important');
+    }
+
+    // 3. ย้ายปุ่ม "จัดการของตกแต่ง" ขึ้นไปลอยเหนือขอบบนของกล่องกระเป๋า/ร้านค้า (ไม่ทับแท็บเมล็ดพืช)
+    const bagInfo = findVisibleBox('กระเป๋า', 220);
+    const decorInfo = findVisibleBox('จัดการของตกแต่ง', 250);
+    if (bagInfo && decorInfo) {
+      let dockEl = bagInfo.el;
+      while (dockEl && dockEl !== document.body) {
+        const r = dockEl.getBoundingClientRect();
+        if (r.width > window.innerWidth * 0.65 && r.height >= 55 && r.bottom >= window.innerHeight - 20) {
+          break;
+        }
+        dockEl = dockEl.parentElement;
+      }
+      const dockRect = (dockEl && dockEl !== document.body) ? dockEl.getBoundingClientRect() : bagInfo.rect;
+
+      let decorBtn = decorInfo.el;
+      if (decorBtn.parentElement) {
+        const pr = decorBtn.parentElement.getBoundingClientRect();
+        if (pr.width > 0 && pr.width < 250 && pr.height < 65) decorBtn = decorBtn.parentElement;
+      }
+
+      if (dockEl && dockEl.contains(decorBtn)) {
+        document.body.appendChild(decorBtn);
+      }
+
+      const bottomPx = Math.max(12, Math.round(window.innerHeight - dockRect.top + 8));
+      decorBtn.style.setProperty('position', 'fixed', 'important');
+      decorBtn.style.setProperty('top', 'auto', 'important');
+      decorBtn.style.setProperty('bottom', bottomPx + 'px', 'important');
+      decorBtn.style.setProperty('left', '12px', 'important');
+      decorBtn.style.setProperty('z-index', '870', 'important');
+      decorBtn.style.setProperty('margin', '0', 'important');
+    }
+  }
+
+  window.addEventListener('resize', syncResponsiveHudPositions);
+  document.addEventListener('click', () => {
+    setTimeout(syncResponsiveHudPositions, 50);
+    setTimeout(syncResponsiveHudPositions, 220);
+  });
+  setInterval(syncResponsiveHudPositions, 600);
+  setTimeout(syncResponsiveHudPositions, 300);
+  
   function showWinnerAnnouncementBanner(ev) {
     const nameEl = document.getElementById('ev-winner-event-name');
     const podEl = document.getElementById('ev-winner-podium');
@@ -11053,6 +11141,7 @@ window.claimCurrentEventReward = function() {
     if (state.loggedIn) fetchEventStatus();
   }, 1500);
 })();
+
 
   </script>
 
