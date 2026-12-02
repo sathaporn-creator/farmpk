@@ -5628,7 +5628,8 @@ function openFriendsModal() {
       google.script.run.withSuccessHandler(res => {
         if (res && res.success) {
           state.adminShopCache = res.shopItems;
-          state.shopItems = res.shopItems;
+          ensureAll17CropsInShop(state.adminShopCache);
+          state.shopItems = state.adminShopCache;
           renderAdminShopTable();
           renderShopDock();
           showFloatingText('✅ เติมสินค้าเริ่มต้นครบทุกรายการแล้ว!', '#55efc4');
@@ -6107,7 +6108,7 @@ function ensureAll17CropsInShop(targetList) {
     google.script.run.withSuccessHandler(res => {
         if (res && res.success) {
           state.isDirty = false;
-          if (res.shopItems) { state.shopItems = res.shopItems; renderShopDock(); }
+          if (res.shopItems) { state.shopItems = res.shopItems; ensureDefaultDecorPaintItems(); ensureAll17CropsInShop(); renderShopDock(); }
           if (res.logs) state.logs = res.logs;
           document.getElementById('save-status').textContent = '✅ บันทึกแล้ว';
           if (manual) showFloatingText('💾 บันทึกข้อมูลฟาร์มเรียบร้อย!', '#55efc4');
@@ -8352,9 +8353,9 @@ const DEFAULT_PRICES = {
           .withSuccessHandler(res => {
             if (res && Array.isArray(res.shopItems)) {
               state.shopItems = res.shopItems;
-              state.adminShopCache = res.shopItems;
-            }
-            if (typeof showFloatingText === 'function') showFloatingText('✅ บันทึกราคาตกปลาลงฐานข้อมูลเรียบร้อย!', '#34d399');
+              ensureAll17CropsInShop(state.shopItems);
+              state.adminShopCache = state.shopItems;
+            }            if (typeof showFloatingText === 'function') showFloatingText('✅ บันทึกราคาตกปลาลงฐานข้อมูลเรียบร้อย!', '#34d399');
             openFishingModal('shop');
           })
           .withFailureHandler(err => {
