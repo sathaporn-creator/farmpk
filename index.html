@@ -2625,184 +2625,434 @@ function normalizePlotsArray(arr) {
     scene.add(petGroup);
     let currentRenderedPetId = '';
 
-    function createSinglePetMesh(petId) {
-  const g = new THREE.Group();
-  const { level, star } = getPetStats(petId);
+   function createSinglePetMesh(petId) {
+      const g = new THREE.Group();
+      const { level, star } = getPetStats(petId);
+      if (!Array.isArray(window.petAnimTargets)) window.petAnimTargets = [];
 
-  if (petId === 'chicken') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.65), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }));
-    body.position.y = 0.38; body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.36), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }));
-    head.position.set(0, 0.72, 0.22); g.add(head);
-    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.24), new THREE.MeshStandardMaterial({ color: 0xff4757, flatShading: true }));
-    comb.position.set(0, 0.96, 0.22); g.add(comb);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), new THREE.MeshStandardMaterial({ color: 0xffa502, flatShading: true }));
-    beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.72, 0.46); g.add(beak);
-  } else if (petId === 'duck') {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, flatShading: true });
-    const billMat = new THREE.MeshStandardMaterial({ color: 0xf97316, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.45, 0.72), bodyMat);
-    body.position.y = 0.35; body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), bodyMat);
-    head.position.set(0, 0.72, 0.26); g.add(head);
-    const bill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.28), billMat);
-    bill.position.set(0, 0.66, 0.54); g.add(bill);
-    [-0.34, 0.34].forEach(wx => {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.45), bodyMat);
-      wing.position.set(wx, 0.38, -0.04); g.add(wing);
-    });
-  } else if (petId === 'rabbit') {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xfff5f5, flatShading: true });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), mat);
-    body.position.y = 0.42; body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), mat);
-    head.position.set(0, 0.78, 0.24); g.add(head);
-    [-0.1, 0.1].forEach(ex => {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.08), mat);
-      ear.position.set(ex, 1.15, 0.2); g.add(ear);
-    });
-  } else if (petId === 'frog') {
-    const greenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, flatShading: true });
-    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xbbf7d0, flatShading: true });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.68), greenMat);
-    body.position.y = 0.3; body.castShadow = true; g.add(body);
-    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.55), bellyMat);
-    belly.position.set(0, 0.16, 0.06); g.add(belly);
-    [-0.2, 0.2].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), eyeMat);
-      eye.position.set(ex, 0.58, 0.22); g.add(eye);
-    });
-  } else if (petId === 'dog') {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe67e22, flatShading: true });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 0.95), bodyMat);
-    body.position.y = 0.48; body.castShadow = true; g.add(body);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.35), whiteMat);
-    chest.position.set(0, 0.48, 0.32); g.add(chest);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.52), bodyMat);
-    head.position.set(0, 0.88, 0.45); g.add(head);
-    [-0.18, 0.18].forEach(ex => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 4), bodyMat);
-      ear.position.set(ex, 1.22, 0.42); g.add(ear);
-    });
-  } else if (petId === 'bee') {
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, flatShading: true });
-    const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, flatShading: true });
-    const wingMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), yellowMat);
-    body.scale.set(1, 0.95, 1.35); body.position.y = 0.85; body.castShadow = true; g.add(body);
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.22, 12), blackMat);
-    stripe.rotation.x = Math.PI / 2; stripe.position.set(0, 0.85, -0.05); g.add(stripe);
-    [-1, 1].forEach(side => {
-      const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.38), wingMat);
-      wing.position.set(side * 0.45, 1.15, 0); wing.rotation.x = Math.PI / 2.5; wing.rotation.y = side * 0.3; g.add(wing);
-    });
-  } else if (petId === 'owl') {
-    const brownMat = new THREE.MeshStandardMaterial({ color: 0x92400e, flatShading: true });
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, flatShading: true });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, flatShading: true });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.78, 8), brownMat);
-    body.position.y = 0.52; body.castShadow = true; g.add(body);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.48, 0.2), creamMat);
-    chest.position.set(0, 0.48, 0.32); g.add(chest);
-    [-0.14, 0.14].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeMat);
-      eye.position.set(ex, 0.76, 0.34); g.add(eye);
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), brownMat);
-      tuft.position.set(ex * 1.4, 1.0, 0.1); g.add(tuft);
-    });
-  } else if (petId === 'turtle') {
-    const shellMat = new THREE.MeshStandardMaterial({ color: 0x059669, flatShading: true });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, flatShading: true });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x34d399, flatShading: true });
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
-    shell.position.y = 0.25; shell.castShadow = true; g.add(shell);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 10), rimMat);
-    rim.position.y = 0.25; g.add(rim);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.25, 0.34), skinMat);
-    head.position.set(0, 0.32, 0.65); g.add(head);
-    [[-0.38, 0.32], [0.38, 0.32], [-0.38, -0.32], [0.38, -0.32]].forEach(([fx, fz]) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.26), skinMat);
-      leg.position.set(fx, 0.14, fz); g.add(leg);
-    });
-  } else if (petId === 'dragon') {
-    g.add(createDragonMesh());
-  } else if (petId === 'phoenix') {
-    const fireMat = new THREE.MeshStandardMaterial({ color: 0xff5722, emissive: 0xb71c1c, flatShading: true });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xff8f00, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.85), fireMat);
-    body.position.set(0, 0.75, 0); body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.42), fireMat);
-    head.position.set(0, 1.15, 0.35); g.add(head);
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 4), goldMat);
-    crest.position.set(0, 1.45, 0.3); crest.rotation.x = -0.3; g.add(crest);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 4), goldMat);
-    beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.12, 0.62); g.add(beak);
-    [-1, 1].forEach(side => {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.5), goldMat);
-      wing.position.set(side * 0.65, 0.85, 0); wing.rotation.z = side * 0.25; g.add(wing);
-    });
-    [-0.18, 0, 0.18].forEach((tx, idx) => {
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.75), idx === 1 ? goldMat : fireMat);
-      tail.position.set(tx, 0.68, -0.72); tail.rotation.x = -0.25; g.add(tail);
-    });
-  } else if (petId === 'unicorn') {
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b0764, flatShading: true });
-    const hornMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, flatShading: true });
-    const maneMat = new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0x86198f, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.98), whiteMat);
-    body.position.set(0, 0.58, 0); body.castShadow = true; g.add(body);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.52, 0.34), whiteMat);
-    neck.position.set(0, 0.92, 0.38); neck.rotation.x = 0.25; g.add(neck);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.52), whiteMat);
-    head.position.set(0, 1.18, 0.52); g.add(head);
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.45, 6), hornMat);
-    horn.position.set(0, 1.48, 0.62); horn.rotation.x = 0.35; g.add(horn);
-    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.2), maneMat);
-    mane.position.set(0, 1.0, 0.22); g.add(mane);
-  } else if (petId === 'kitsune') {
-    const furMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, emissive: 0x332200, flatShading: true });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xd97706, flatShading: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.95), furMat);
-    body.position.set(0, 0.48, 0); body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.5), furMat);
-    head.position.set(0, 0.88, 0.44); g.add(head);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.28), goldMat);
-    snout.position.set(0, 0.8, 0.74); g.add(snout);
-    [-0.18, 0.18].forEach(ex => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 4), goldMat);
-      ear.position.set(ex, 1.24, 0.4); g.add(ear);
-    });
-    for (let t = -3; t <= 3; t++) {
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.85, 5), t % 2 === 0 ? goldMat : furMat);
-      tail.position.set(t * 0.14, 0.78 - Math.abs(t) * 0.05, -0.68);
-      tail.rotation.x = -0.65; tail.rotation.z = -t * 0.22; g.add(tail);
+      const mat = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, flatShading: true }, extra));
+      const addEyes = (parent, xOff, y, z, size = 0.055, irisColor = 0x1e293b) => {
+        const irisMat = new THREE.MeshBasicMaterial({ color: irisColor });
+        const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        [-xOff, xOff].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 8), irisMat);
+          eye.position.set(ex, y, z);
+          parent.add(eye);
+          const shine = new THREE.Mesh(new THREE.SphereGeometry(size * 0.42, 6, 6), shineMat);
+          shine.position.set(ex + (ex > 0 ? -size * 0.25 : size * 0.25), y + size * 0.28, z + size * 0.72);
+          parent.add(shine);
+        });
+      };
+
+      const animEntry = { wings: [], tails: [], ears: [], flapSpeed: 9, flapAmp: 0.45, wagSpeed: 7, wagAmp: 0.28 };
+
+      if (petId === 'chicken') {
+        const whiteM = mat(0xffffff), redM = mat(0xff4757), orangeM = mat(0xffa502);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.64), whiteM);
+        body.position.y = 0.42; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), whiteM);
+        head.position.set(0, 0.76, 0.22); head.castShadow = true; g.add(head);
+        addEyes(g, 0.14, 0.79, 0.38, 0.048);
+
+        [-0.07, 0.02, 0.11].forEach((cz, idx) => {
+          const bump = new THREE.Mesh(new THREE.BoxGeometry(0.1, idx === 1 ? 0.18 : 0.13, 0.1), redM);
+          bump.position.set(0, 0.99, 0.2 + cz); g.add(bump);
+        });
+        const wattle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), redM);
+        wattle.position.set(0, 0.64, 0.41); g.add(wattle);
+
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 4), orangeM);
+        beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.74, 0.47); g.add(beak);
+
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.16), whiteM);
+        tail.position.set(0, 0.56, -0.34); tail.rotation.x = -0.35; g.add(tail);
+
+        [-1, 1].forEach(side => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.27, 0.5, 0);
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.4), whiteM);
+          wing.position.set(side * 0.04, -0.08, -0.02);
+          pivot.add(wing); g.add(pivot);
+          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.15 });
+
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.07), orangeM);
+          leg.position.set(side * 0.13, 0.11, 0.02); g.add(leg);
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.2), orangeM);
+          foot.position.set(side * 0.13, 0.02, 0.06); g.add(foot);
+        });
+        animEntry.flapSpeed = 12; animEntry.flapAmp = 0.35;
+
+      } else if (petId === 'duck') {
+        const bodyMat = mat(0xfef08a), billMat = mat(0xf97316);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.72), bodyMat);
+        body.position.y = 0.38; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), bodyMat);
+        head.position.set(0, 0.74, 0.26); head.castShadow = true; g.add(head);
+        addEyes(g, 0.15, 0.78, 0.43, 0.05);
+
+        const bill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.28), billMat);
+        bill.position.set(0, 0.68, 0.54); g.add(bill);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 4), bodyMat);
+        tail.position.set(0, 0.5, -0.4); tail.rotation.x = -0.8; g.add(tail);
+
+        [-1, 1].forEach(side => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.28, 0.48, -0.02);
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.44), bodyMat);
+          wing.position.set(side * 0.04, -0.08, 0);
+          pivot.add(wing); g.add(pivot);
+          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.12 });
+
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.07), billMat);
+          leg.position.set(side * 0.14, 0.09, 0); g.add(leg);
+          const web = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.22), billMat);
+          web.position.set(side * 0.14, 0.02, 0.05); g.add(web);
+        });
+        animEntry.flapSpeed = 11; animEntry.flapAmp = 0.38;
+
+      } else if (petId === 'rabbit') {
+        const furM = mat(0xfff5f5), pinkM = mat(0xfda4af), noseM = mat(0xf43f5e);
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), furM);
+        body.scale.set(0.95, 0.95, 1.15); body.position.y = 0.42; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 10, 10), furM);
+        head.position.set(0, 0.78, 0.26); head.castShadow = true; g.add(head);
+        addEyes(g, 0.15, 0.82, 0.5, 0.052);
+
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), noseM);
+        nose.position.set(0, 0.74, 0.56); g.add(nose);
+        const puffTail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mat(0xffffff));
+        puffTail.position.set(0, 0.42, -0.46); g.add(puffTail);
+
+        [-1, 1].forEach(side => {
+          const earGroup = new THREE.Group();
+          earGroup.position.set(side * 0.11, 1.0, 0.2);
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.46, 0.07), furM);
+          ear.position.y = 0.22; earGroup.add(ear);
+          const inner = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.08), pinkM);
+          inner.position.set(0, 0.21, 0.01); earGroup.add(inner);
+          g.add(earGroup);
+          animEntry.ears.push({ mesh: earGroup, side });
+        });
+        [[-0.18, 0.25], [0.18, 0.25], [-0.2, -0.22], [0.2, -0.22]].forEach(([px, pz]) => {
+          const paw = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.2), furM);
+          paw.position.set(px, 0.06, pz); g.add(paw);
+        });
+
+      } else if (petId === 'frog') {
+        const greenM = mat(0x22c55e), bellyM = mat(0xbbf7d0), eyeM = mat(0xfacc15), cheekM = mat(0xfb7185);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.4, 0.68), greenM);
+        body.position.y = 0.32; body.castShadow = true; g.add(body);
+        const belly = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.56), bellyM);
+        belly.position.set(0, 0.18, 0.07); g.add(belly);
+
+        [-0.2, 0.2].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), eyeM);
+          eye.position.set(ex, 0.58, 0.22); g.add(eye);
+          const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.06), cheekM);
+          cheek.position.set(ex * 1.35, 0.36, 0.34); g.add(cheek);
+        });
+        addEyes(g, 0.2, 0.6, 0.33, 0.055, 0x0f172a);
+
+        [[-0.34, 0.22, 0.14, 0.24, 0.18], [0.34, 0.22, 0.14, 0.24, 0.18], [-0.38, -0.22, 0.18, 0.28, 0.26], [0.38, -0.22, 0.18, 0.28, 0.26]].forEach(([lx, lz, w, h, d]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), greenM);
+          leg.position.set(lx, h / 2, lz); g.add(leg);
+        });
+
+      } else if (petId === 'dog') {
+        const furM = mat(0xe67e22), whiteM = mat(0xffffff), collarM = mat(0xef4444), bellM = mat(0xfacc15);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.92), furM);
+        body.position.y = 0.52; body.castShadow = true; g.add(body);
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.48, 0.36), whiteM);
+        chest.position.set(0, 0.5, 0.3); g.add(chest);
+
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.42), collarM);
+        collar.position.set(0, 0.72, 0.36); g.add(collar);
+        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), bellM);
+        bell.position.set(0, 0.66, 0.58); g.add(bell);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.5), furM);
+        head.position.set(0, 0.92, 0.46); head.castShadow = true; g.add(head);
+        const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.22), whiteM);
+        muzzle.position.set(0, 0.83, 0.74); g.add(muzzle);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.08), mat(0x1e293b));
+        nose.position.set(0, 0.9, 0.84); g.add(nose);
+        addEyes(g, 0.15, 0.98, 0.71, 0.052);
+
+        [-0.18, 0.18].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 4), furM);
+          ear.position.set(ex, 1.26, 0.42); g.add(ear);
+        });
+        [[-0.2, 0.32], [0.2, 0.32], [-0.2, -0.32], [0.2, -0.32]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 0.16), furM);
+          leg.position.set(lx, 0.17, lz); g.add(leg);
+          const paw = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.08, 0.19), whiteM);
+          paw.position.set(lx, 0.04, lz + 0.02); g.add(paw);
+        });
+
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.68, -0.45);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.34, 0.15), furM);
+        tail.position.set(0, 0.14, -0.06); tail.rotation.x = -0.45;
+        tailGroup.add(tail); g.add(tailGroup);
+        animEntry.tails.push({ mesh: tailGroup, axis: 'z', speed: 12, amp: 0.45 });
+
+      } else if (petId === 'bee') {
+        const yellowM = mat(0xfacc15), blackM = mat(0x1e293b);
+        const wingMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), yellowM);
+        body.scale.set(1, 0.95, 1.38); body.position.y = 0.85; body.castShadow = true; g.add(body);
+
+        [-0.16, 0.12].forEach(sz => {
+          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.14, 14), blackM);
+          stripe.rotation.x = Math.PI / 2; stripe.position.set(0, 0.85, sz); g.add(stripe);
+        });
+        const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), blackM);
+        stinger.rotation.x = -Math.PI / 2; stinger.position.set(0, 0.85, -0.64); g.add(stinger);
+
+        addEyes(g, 0.16, 0.9, 0.52, 0.055);
+        [-0.12, 0.12].forEach(ax => {
+          const ant = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), blackM);
+          ant.position.set(ax, 1.24, 0.38); ant.rotation.x = 0.35; g.add(ant);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), yellowM);
+          tip.position.set(ax, 1.35, 0.42); g.add(tip);
+        });
+
+        [-1, 1].forEach(side => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.22, 1.18, 0);
+          const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.38), wingMat);
+          wing.position.set(side * 0.28, 0, 0); wing.rotation.x = Math.PI / 2.3;
+          pivot.add(wing); g.add(pivot);
+          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.2 });
+        });
+        animEntry.flapSpeed = 24; animEntry.flapAmp = 0.55;
+
+      } else if (petId === 'owl') {
+        const brownM = mat(0x92400e), creamM = mat(0xfef3c7), orangeM = mat(0xf97316);
+        const eyeM = mat(0xfacc15, { emissive: 0x854d0e });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.78, 10), brownM);
+        body.position.y = 0.52; body.castShadow = true; g.add(body);
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.2), creamM);
+        chest.position.set(0, 0.48, 0.31); g.add(chest);
+
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 4), orangeM);
+        beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.68, 0.44); g.add(beak);
+
+        [-1, 1].forEach(side => {
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), creamM);
+          disc.rotation.x = Math.PI / 2; disc.position.set(side * 0.14, 0.78, 0.35); g.add(disc);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeM);
+          eye.position.set(side * 0.14, 0.78, 0.36); g.add(eye);
+
+          const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), brownM);
+          tuft.position.set(side * 0.2, 1.0, 0.1); tuft.rotation.z = -side * 0.25; g.add(tuft);
+
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.38, 0.72, 0);
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.46, 0.36), brownM);
+          wing.position.set(side * 0.04, -0.18, -0.02);
+          pivot.add(wing); g.add(pivot);
+          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.18 });
+
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.2), orangeM);
+          foot.position.set(side * 0.14, 0.06, 0.1); g.add(foot);
+        });
+        addEyes(g, 0.14, 0.78, 0.44, 0.052, 0x0f172a);
+        animEntry.flapSpeed = 9; animEntry.flapAmp = 0.5;
+
+      } else if (petId === 'turtle') {
+        const shellM = mat(0x059669), plateM = mat(0x10b981), rimM = mat(0xfbbf24), skinM = mat(0x34d399);
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellM);
+        shell.position.y = 0.26; shell.castShadow = true; g.add(shell);
+        const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.1, 6), plateM);
+        topPlate.position.y = 0.78; g.add(topPlate);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 10), rimM);
+        rim.position.y = 0.26; g.add(rim);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.36), skinM);
+        head.position.set(0, 0.34, 0.66); head.castShadow = true; g.add(head);
+        addEyes(g, 0.11, 0.4, 0.82, 0.042);
+
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 4), skinM);
+        tail.rotation.x = -Math.PI / 2; tail.position.set(0, 0.24, -0.62); g.add(tail);
+
+        [[-0.38, 0.32], [0.38, 0.32], [-0.38, -0.32], [0.38, -0.32]].forEach(([fx, fz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.26), skinM);
+          leg.position.set(fx, 0.12, fz); g.add(leg);
+        });
+
+      } else if (petId === 'dragon') {
+        g.add(createDragonMesh());
+
+      } else if (petId === 'phoenix') {
+        const fireM = mat(0xff5722, { emissive: 0xb71c1c, emissiveIntensity: 0.35 });
+        const goldM = mat(0xffd700, { emissive: 0xff8f00, emissiveIntensity: 0.45 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.52, 0.86), fireM);
+        body.position.set(0, 0.78, 0); body.castShadow = true; g.add(body);
+        const breast = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.28), goldM);
+        breast.position.set(0, 0.76, 0.36); g.add(breast);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.42), fireM);
+        head.position.set(0, 1.18, 0.36); head.castShadow = true; g.add(head);
+        addEyes(g, 0.16, 1.22, 0.54, 0.052, 0x38bdf8);
+
+        [-0.08, 0, 0.08].forEach((cx, idx) => {
+          const crest = new THREE.Mesh(new THREE.ConeGeometry(0.09, idx === 1 ? 0.46 : 0.34, 4), goldM);
+          crest.position.set(cx, 1.48, 0.26 - idx * 0.04); crest.rotation.x = -0.45; g.add(crest);
+        });
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.26, 4), goldM);
+        beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.14, 0.64); g.add(beak);
+
+        [-1, 1].forEach(side => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.28, 0.92, 0.04);
+          const innerWing = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.52), fireM);
+          innerWing.position.set(side * 0.28, 0, -0.02); pivot.add(innerWing);
+          const outerWing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.42), goldM);
+          outerWing.position.set(side * 0.75, 0.04, -0.08); outerWing.rotation.y = -side * 0.18; pivot.add(outerWing);
+          g.add(pivot);
+          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.22 });
+
+          const talon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.16), goldM);
+          talon.position.set(side * 0.16, 0.42, 0.06); g.add(talon);
+        });
+
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.72, -0.44);
+        [-0.24, -0.12, 0, 0.12, 0.24].forEach((tx, idx) => {
+          const len = idx === 2 ? 1.05 : (idx % 2 === 1 ? 0.88 : 0.74);
+          const feather = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, len), idx % 2 === 0 ? goldM : fireM);
+          feather.position.set(tx, -0.06, -len / 2); feather.rotation.x = -0.22; feather.rotation.y = -tx * 0.4;
+          tailGroup.add(feather);
+        });
+        g.add(tailGroup);
+        animEntry.tails.push({ mesh: tailGroup, axis: 'x', speed: 6, amp: 0.22 });
+        animEntry.flapSpeed = 8; animEntry.flapAmp = 0.52;
+
+      } else if (petId === 'unicorn') {
+        const whiteM = mat(0xffffff, { emissive: 0x3b0764, emissiveIntensity: 0.18 });
+        const hornM = mat(0xfbbf24, { emissive: 0xd97706, emissiveIntensity: 0.45 });
+        const pinkM = mat(0xf472b6, { emissive: 0x86198f, emissiveIntensity: 0.25 });
+        const skyM = mat(0x38bdf8, { emissive: 0x0369a1, emissiveIntensity: 0.25 });
+        const muzzleM = mat(0xfce7f3);
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.52, 0.96), whiteM);
+        body.position.set(0, 0.64, 0); body.castShadow = true; g.add(body);
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.54, 0.32), whiteM);
+        neck.position.set(0, 0.98, 0.36); neck.rotation.x = 0.24; g.add(neck);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.48), whiteM);
+        head.position.set(0, 1.24, 0.5); head.castShadow = true; g.add(head);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.18), muzzleM);
+        snout.position.set(0, 1.2, 0.78); g.add(snout);
+        addEyes(g, 0.15, 1.28, 0.64, 0.048, 0x7e22ce);
+
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 6), hornM);
+        horn.position.set(0, 1.54, 0.6); horn.rotation.x = 0.34; g.add(horn);
+
+        [-0.11, 0.11].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4), whiteM);
+          ear.position.set(ex, 1.46, 0.38); g.add(ear);
+        });
+
+        [0, 1, 2].forEach(idx => {
+          const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.2), idx % 2 === 0 ? pinkM : skyM);
+          lock.position.set(0, 1.22 - idx * 0.18, 0.22 - idx * 0.04); g.add(lock);
+        });
+
+        [[-0.19, 0.34], [0.19, 0.34], [-0.19, -0.34], [0.19, -0.34]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.14), whiteM);
+          leg.position.set(lx, 0.22, lz); g.add(leg);
+          const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.15), hornM);
+          hoof.position.set(lx, 0.04, lz); g.add(hoof);
+        });
+
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.82, -0.48);
+        const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.18), pinkM);
+        tail1.position.set(0, -0.16, -0.1); tail1.rotation.x = 0.38; tailGroup.add(tail1);
+        const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.38, 0.14), skyM);
+        tail2.position.set(0, -0.26, -0.16); tail2.rotation.x = 0.45; tailGroup.add(tail2);
+        g.add(tailGroup);
+        animEntry.tails.push({ mesh: tailGroup, axis: 'z', speed: 6, amp: 0.3 });
+
+      } else if (petId === 'kitsune') {
+        const furM = mat(0xfff8e7, { emissive: 0x332200, emissiveIntensity: 0.18 });
+        const goldM = mat(0xffd700, { emissive: 0xd97706, emissiveIntensity: 0.4 });
+        const redM = mat(0xdc2626, { emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.94), furM);
+        body.position.set(0, 0.54, 0); body.castShadow = true; g.add(body);
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.46, 0.34), mat(0xffffff));
+        chest.position.set(0, 0.52, 0.32); g.add(chest);
+
+        const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.44), redM);
+        scarf.position.set(0, 0.74, 0.36); g.add(scarf);
+        const charm = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), goldM);
+        charm.position.set(0, 0.68, 0.6); g.add(charm);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.46, 0.48), furM);
+        head.position.set(0, 0.94, 0.46); head.castShadow = true; g.add(head);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.28), furM);
+        snout.position.set(0, 0.85, 0.76); g.add(snout);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.07), mat(0x1e293b));
+        nose.position.set(0, 0.91, 0.9); g.add(nose);
+        addEyes(g, 0.15, 0.99, 0.7, 0.05, 0xd97706);
+
+        [-0.18, 0.18].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.36, 4), furM);
+          ear.position.set(ex, 1.3, 0.4); g.add(ear);
+          const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 4), goldM);
+          earTip.position.set(ex, 1.42, 0.4); g.add(earTip);
+        });
+
+        [[-0.19, 0.32], [0.19, 0.32], [-0.19, -0.32], [0.19, -0.32]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), furM);
+          leg.position.set(lx, 0.18, lz); g.add(leg);
+          const paw = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.17), goldM);
+          paw.position.set(lx, 0.04, lz + 0.02); g.add(paw);
+        });
+
+        // หางครบทั้ง 9 หาง คลี่เป็นพัด 2 ชั้นพร้อมปลายสีทอง
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.68, -0.45);
+        for (let t = -4; t <= 4; t++) {
+          const isUpper = Math.abs(t) <= 1;
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.92, 6), t % 2 === 0 ? goldM : furM);
+          tail.position.set(t * 0.12, (isUpper ? 0.34 : 0.18) - Math.abs(t) * 0.03, -0.36);
+          tail.rotation.x = isUpper ? -0.58 : -0.78;
+          tail.rotation.z = -t * 0.2;
+          tailGroup.add(tail);
+        }
+        g.add(tailGroup);
+        animEntry.tails.push({ mesh: tailGroup, axis: 'z', speed: 5, amp: 0.2 });
+      }
+
+      if (animEntry.wings.length || animEntry.tails.length || animEntry.ears.length) {
+        window.petAnimTargets.push(animEntry);
+      }
+
+      // ขยายขนาดตัวตามทั้ง "ดาว" และ "เลเวล"
+      g.scale.setScalar(1 + (star - 1) * 0.10 + (level - 1) * 0.004);
+
+      // วงแหวนออร่าใต้เท้าตั้งแต่ 2★ ขึ้นไป
+      if (star >= 2) {
+        const auraColors = { 2: 0x38bdf8, 3: 0xfbbf24, 4: 0xc084fc, 5: 0xff4757 };
+        const ringMat = new THREE.MeshBasicMaterial({ color: auraColors[star] || 0xfbbf24, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.82, 24), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        g.add(ring);
+
+        if (star >= 5) {
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+          halo.rotation.x = Math.PI / 2;
+          halo.position.set(0, 1.68, 0.25);
+          g.add(halo);
+        }
+      }
+
+      return g;
     }
-  }
-
-  // ขยายขนาดตัวตามทั้ง "ดาว" และ "เลเวล"
-  g.scale.setScalar(1 + (star - 1) * 0.10 + (level - 1) * 0.004);
-
-  // วงแหวนออร่าใต้เท้าตั้งแต่ 2★ ขึ้นไป
-  if (star >= 2) {
-    const auraColors = { 2: 0x38bdf8, 3: 0xfbbf24, 4: 0xc084fc, 5: 0xff4757 };
-    const ringMat = new THREE.MeshBasicMaterial({ color: auraColors[star] || 0xfbbf24, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.82, 24), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.03;
-    g.add(ring);
-
-    if (star >= 5) {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
-      halo.rotation.x = Math.PI / 2;
-      halo.position.set(0, 1.68, 0.25);
-      g.add(halo);
-    }
-  }
-
-  return g;
-}
 
     window.dragonAnimTargets = [];
 
@@ -2989,6 +3239,7 @@ function normalizePlotsArray(arr) {
       currentRenderedPetId = sig;
 
       window.dragonAnimTargets = [];
+      window.petAnimTargets = [];
       while (petGroup.children.length > 0) petGroup.remove(petGroup.children[0]);
       if (list.length === 0) return;
 
@@ -3277,7 +3528,53 @@ function populateWeedGroup(pObj) {
       });
     }
 
-function attachCropGlbToPlot(pObj, cropKey, stageIdx, isDead, isGold, expectedSig) {
+function getGoldCropBadgeMaterial() {
+      if (window._goldCropBadgeMat) return window._goldCropBadgeMat;
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 112;
+      const ctx = canvas.getContext('2d');
+
+      // ป้ายแคปซูลพื้นเข้มตัดขอบทอง เด่นชัดทั้งบนดินทองและหญ้าเขียว
+      const x = 12, y = 14, w = 232, h = 84, r = 42;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, y, 0, y + h);
+      grad.addColorStop(0, 'rgba(58, 32, 4, 0.94)');
+      grad.addColorStop(1, 'rgba(28, 15, 2, 0.94)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#ffd32a';
+      ctx.stroke();
+
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffeaa7';
+      ctx.fillText('🌟 x2', 128, 58);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      window._goldCropBadgeMat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false
+      });
+      return window._goldCropBadgeMat;
+    }
+
+    function attachCropGlbToPlot(pObj, cropKey, stageIdx, isDead, isGold, expectedSig) {
       const stages = CROP_STAGE_MODELS[cropKey] || CROP_STAGE_MODELS.lettuce;
       const clampedIdx = Math.min(stages.length - 1, Math.max(0, stageIdx));
       const fileName = stages[clampedIdx];
@@ -3302,10 +3599,10 @@ function attachCropGlbToPlot(pObj, cropKey, stageIdx, isDead, isGold, expectedSi
               if (isDead) {
                 m.color.setHex(0x636e72);
               } else if (isGold) {
-                m.color.setHex(0xffd32a);
+                // คงสีธรรมชาติของพืชไว้ให้แยกชนิดออกง่าย พร้อมประกายส้มทองอ่อนๆ ไม่กลืนกับดินทอง
                 if (m.emissive) {
-                  m.emissive.setHex(0xffa502);
-                  m.emissiveIntensity = 0.35;
+                  m.emissive.setHex(0xff8c00);
+                  m.emissiveIntensity = 0.22;
                 }
               }
               m.needsUpdate = true;
@@ -3317,9 +3614,17 @@ function attachCropGlbToPlot(pObj, cropKey, stageIdx, isDead, isGold, expectedSi
           }
         });
         pObj.plantGroup.add(model);
+
+        // ติดป้ายไอคอน 🌟 x2 ลอยเหนือยอดต้นไม้ติดทอง
+        if (isGold && !isDead) {
+          const badge = new THREE.Sprite(getGoldCropBadgeMaterial());
+          badge.scale.set(0.95, 0.42, 1);
+          badge.position.set(0, targetDim + 0.36, 0);
+          badge.renderOrder = 15;
+          pObj.plantGroup.add(badge);
+        }
       });
     }
-
     function getActiveFarmData() {
       return state.visitingFriend ? state.visitingFriend.gameData : state;
     }
@@ -4834,6 +5139,7 @@ function renderShopDock() {
         p.crop = seedId;
         p.progress = 0;
         p.ready = false;
+        p.readyAt = 0;
         p.dead = false;
         p.frozen = false;
         p.stolen = false;
@@ -4868,7 +5174,7 @@ function renderShopDock() {
       }
 
       if (p.dead) {
-        p.crop = null; p.dead = false; p.progress = 0; p.ready = false; p.fertilizers = []; p.pendingLockPlot = false; p.fertSpeed = 0;
+        p.crop = null; p.dead = false; p.progress = 0; p.ready = false; p.readyAt = 0; p.fertilizers = []; p.pendingLockPlot = false; p.fertSpeed = 0;
         closePlotInspector();
         SFX.playPop();
         showFloatingText('🧹 เคลียร์ต้นไม้ที่เหี่ยวตายแล้ว', '#ffffff', sp.x, sp.y);
@@ -4898,7 +5204,7 @@ function renderShopDock() {
         const xpGain = applyHouseXpBonus(baseXp);
         const harvestedCropId = p.crop;
         const shouldLock = p.pendingLockPlot;
-          p.crop = null; p.progress = 0; p.ready = false; p.mulched = false; p.isGold = false; p.fertilizers = [];
+          p.crop = null; p.progress = 0; p.ready = false; p.readyAt = 0; p.mulched = false; p.isGold = false; p.fertilizers = [];
           p.pendingLockPlot = false;
           p.lockedUntil = shouldLock ? (Date.now() + 10 * 60 * 1000) : 0;
           p.fertSpeed = 0;
@@ -5834,15 +6140,15 @@ function ensureAll17CropsInShop(targetList) {
       });
 
       const new9Crops = [
-        { id: 'wheat',     category: 'seed', name: 'ข้าวสาลี',   icon: '🌿', buyPrice: 25000,   sellPrice: 60000,   growSec: 900,   minLevel: 700,   effectType: 'crop', effectVal: 1500,  riskVal: 0, permanent: false, active: true, desc: 'ธัญพืชสีทอง มูลค่าสูง' },
-        { id: 'beet',      category: 'seed', name: 'บีทรูท',     icon: '🍠', buyPrice: 50000,   sellPrice: 122000,  growSec: 1200,  minLevel: 1100,  effectType: 'crop', effectVal: 2500,  riskVal: 0, permanent: false, active: true, desc: 'หัวบีทรูทสีม่วงแดงคัดพิเศษ' },
-        { id: 'corn',      category: 'seed', name: 'ข้าวโพด',    icon: '🌽', buyPrice: 90000,   sellPrice: 225000,  growSec: 1800,  minLevel: 1600,  effectType: 'crop', effectVal: 4200,  riskVal: 0, permanent: false, active: true, desc: 'ข้าวโพดฝักใหญ่หวานกรอบ' },
-        { id: 'pumpkin',   category: 'seed', name: 'ฟักทอง',     icon: '🎃', buyPrice: 160000,  sellPrice: 410000,  growSec: 2700,  minLevel: 2200,  effectType: 'crop', effectVal: 7000,  riskVal: 0, permanent: false, active: true, desc: 'ฟักทองลูกโตผลผลิตสูง' },
-        { id: 'mushroom',  category: 'seed', name: 'เห็ดหอม',    icon: '🍄', buyPrice: 280000,  sellPrice: 730000,  growSec: 3600,  minLevel: 3000,  effectType: 'crop', effectVal: 12000, riskVal: 0, permanent: false, active: true, desc: 'เห็ดหอมหายากราคาดี' },
-        { id: 'bamboo',    category: 'seed', name: 'ต้นไผ่',     icon: '🎋', buyPrice: 480000,  sellPrice: 1280000, growSec: 5400,  minLevel: 4200,  effectType: 'crop', effectVal: 20000, riskVal: 0, permanent: false, active: true, desc: 'กอไผ่เขียวขจีโตแข็งแรง' },
-        { id: 'orange',    category: 'seed', name: 'ต้นส้ม',     icon: '🍊', buyPrice: 800000,  sellPrice: 2200000, growSec: 7200,  minLevel: 5800,  effectType: 'crop', effectVal: 32000, riskVal: 0, permanent: false, active: true, desc: 'ต้นส้มผลดกสีสดใส' },
-        { id: 'apple',     category: 'seed', name: 'ต้นแอปเปิล', icon: '🍎', buyPrice: 1300000, sellPrice: 3700000, growSec: 10800, minLevel: 7800,  effectType: 'crop', effectVal: 50000, riskVal: 0, permanent: false, active: true, desc: 'ต้นแอปเปิลแดงผลผลิตพรีเมียม' },
-        { id: 'palm_tree', category: 'seed', name: 'ต้นปาล์ม',   icon: '🌴', buyPrice: 2000000, sellPrice: 6000000, growSec: 14400, minLevel: 10000, effectType: 'crop', effectVal: 80000, riskVal: 0, permanent: false, active: true, desc: 'ต้นปาล์มเขตร้อนมูลค่าสูงสุด' }
+        { id: 'wheat',     category: 'seed', name: 'ข้าวสาลี',   icon: '🌿', buyPrice: 14000,  sellPrice: 34000,  growSec: 900,   minLevel: 700,   effectType: 'crop', effectVal: 15, riskVal: 0, permanent: false, active: true, desc: 'ธัญพืชสีทอง มูลค่าสูง' },
+        { id: 'beet',      category: 'seed', name: 'บีทรูท',     icon: '🍠', buyPrice: 22000,  sellPrice: 54000,  growSec: 1200,  minLevel: 1100,  effectType: 'crop', effectVal: 18, riskVal: 0, permanent: false, active: true, desc: 'หัวบีทรูทสีม่วงแดงคัดพิเศษ' },
+        { id: 'corn',      category: 'seed', name: 'ข้าวโพด',    icon: '🌽', buyPrice: 32000,  sellPrice: 80000,  growSec: 1800,  minLevel: 1600,  effectType: 'crop', effectVal: 20, riskVal: 0, permanent: false, active: true, desc: 'ข้าวโพดฝักใหญ่หวานกรอบ' },
+        { id: 'pumpkin',   category: 'seed', name: 'ฟักทอง',     icon: '🎃', buyPrice: 45000,  sellPrice: 115000, growSec: 2700,  minLevel: 2200,  effectType: 'crop', effectVal: 22, riskVal: 0, permanent: false, active: true, desc: 'ฟักทองลูกโตผลผลิตสูง' },
+        { id: 'mushroom',  category: 'seed', name: 'เห็ดหอม',    icon: '🍄', buyPrice: 60000,  sellPrice: 156000, growSec: 3600,  minLevel: 3000,  effectType: 'crop', effectVal: 25, riskVal: 0, permanent: false, active: true, desc: 'เห็ดหอมหายากราคาดี' },
+        { id: 'bamboo',    category: 'seed', name: 'ต้นไผ่',     icon: '🎋', buyPrice: 80000,  sellPrice: 215000, growSec: 5400,  minLevel: 4200,  effectType: 'crop', effectVal: 25, riskVal: 0, permanent: false, active: true, desc: 'กอไผ่เขียวขจีโตแข็งแรง' },
+        { id: 'orange',    category: 'seed', name: 'ต้นส้ม',     icon: '🍊', buyPrice: 100000, sellPrice: 275000, growSec: 7200,  minLevel: 5800,  effectType: 'crop', effectVal: 28, riskVal: 0, permanent: false, active: true, desc: 'ต้นส้มผลดกสีสดใส' },
+        { id: 'apple',     category: 'seed', name: 'ต้นแอปเปิล', icon: '🍎', buyPrice: 125000, sellPrice: 355000, growSec: 10800, minLevel: 7800,  effectType: 'crop', effectVal: 30, riskVal: 0, permanent: false, active: true, desc: 'ต้นแอปเปิลแดงผลผลิตพรีเมียม' },
+        { id: 'palm_tree', category: 'seed', name: 'ต้นปาล์ม',   icon: '🌴', buyPrice: 150000, sellPrice: 450000, growSec: 14400, minLevel: 10000, effectType: 'crop', effectVal: 30, riskVal: 0, permanent: false, active: true, desc: 'ต้นปาล์มเขตร้อนมูลค่าสูงสุด' }
       ];
 
       new9Crops.forEach(crop => {
@@ -6255,6 +6561,20 @@ function ensureAll17CropsInShop(targetList) {
         } else {
           petGroup.position.y = 0.45 + Math.abs(Math.sin(elapsedTotal * 8)) * 0.08;
         }
+
+        if (Array.isArray(window.petAnimTargets)) {
+          window.petAnimTargets.forEach(entry => {
+            entry.wings.forEach(w => {
+              w.mesh.rotation.z = w.baseZ + Math.sin(elapsedTotal * entry.flapSpeed) * entry.flapAmp * w.side;
+            });
+            entry.tails.forEach(t => {
+              t.mesh.rotation[t.axis] = Math.sin(elapsedTotal * t.speed) * t.amp;
+            });
+            entry.ears.forEach(e => {
+              e.mesh.rotation.z = e.side * 0.14 + Math.sin(elapsedTotal * 7 + e.side) * 0.1;
+            });
+          });
+        }
       } else {
         petGroup.visible = false;
       }
@@ -6339,7 +6659,7 @@ function ensureAll17CropsInShop(targetList) {
         }
         if (activePets.includes('phoenix') && Math.random() < dt * 0.08 * getPetStats('phoenix').powerMult) {
           const dp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && p.dead);
-          if (dp) { dp.dead = false; syncPlotsVisual(); showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00'); }
+          if (dp) { dp.dead = false; if (dp.ready) dp.readyAt = Date.now(); syncPlotsVisual(); showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00'); }
         }
         if (activePets.includes('unicorn') && Math.random() < dt * 0.08 * getPetStats('unicorn').powerMult) {
           const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen));
@@ -6374,10 +6694,9 @@ function ensureAll17CropsInShop(targetList) {
            if (p.hasWeed) plotMult *= 0.6;
            if (p.fertSpeed) plotMult += p.fertSpeed;
             plotMult = Math.max(0.1, plotMult);
-
             p.progress += dt * plotMult;
             if (p.progress >= def.growSec) {
-              p.progress = def.growSec; p.ready = true;
+              p.progress = def.growSec; p.ready = true; p.readyAt = Date.now();
               let goldChance = (p.soilTier === 2 ? 0.25 : 0);
               if (activePets.includes('dragon')) goldChance += 0.12;
               if (activePets.includes('bee')) goldChance += 0.15;
@@ -6386,7 +6705,7 @@ function ensureAll17CropsInShop(targetList) {
               if (!p.isGold && goldChance > 0 && Math.random() < goldChance) {
                 p.isGold = true;
               }
-              SFX.playChime(); needSync = true;
+              SFX.playChime(); needsSync = true;
             } else {
               const ratio = Math.min(1, p.progress / def.growSec);
               const stageIdx = Math.min(3, Math.max(0, Math.floor(ratio * 4)));
@@ -6399,6 +6718,14 @@ function ensureAll17CropsInShop(targetList) {
               pObj.barFill.scale.x = Math.max(0.01, ratio);
             }
           } else if (p.crop && p.ready && !p.dead) {
+            if (!p.readyAt) {
+              p.readyAt = Date.now();
+              needsSync = true;
+            } else if (Date.now() - p.readyAt >= 4 * 60 * 60 * 1000) {
+              p.dead = true;
+              needsSync = true;
+              continue;
+            }
             pObj.plantGroup.scale.setScalar(1.15 + Math.sin(elapsedTotal * 4.5 + i) * 0.08);
           }
         }
