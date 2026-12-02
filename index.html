@@ -2646,41 +2646,74 @@ function normalizePlotsArray(arr) {
 
       const animEntry = { wings: [], tails: [], ears: [], flapSpeed: 9, flapAmp: 0.45, wagSpeed: 7, wagAmp: 0.28 };
 
-      if (petId === 'chicken') {
-        const whiteM = mat(0xffffff), redM = mat(0xff4757), orangeM = mat(0xffa502);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.64), whiteM);
-        body.position.y = 0.42; body.castShadow = true; g.add(body);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), whiteM);
-        head.position.set(0, 0.76, 0.22); head.castShadow = true; g.add(head);
-        addEyes(g, 0.14, 0.79, 0.38, 0.048);
+const GLB_PET_CONFIG = {
+        chicken: { file: 'chicken.glb', targetSize: 1.75, rotY: 0 }
+      };
 
-        [-0.07, 0.02, 0.11].forEach((cz, idx) => {
-          const bump = new THREE.Mesh(new THREE.BoxGeometry(0.1, idx === 1 ? 0.18 : 0.13, 0.1), redM);
-          bump.position.set(0, 0.99, 0.2 + cz); g.add(bump);
+      if (GLB_PET_CONFIG[petId]) {
+        const cfg = GLB_PET_CONFIG[petId];
+        const renderSig = typeof currentRenderedPetId !== 'undefined' ? currentRenderedPetId : null;
+
+        pkGlbLoader.load(MODEL_BASE_URL + cfg.file, (gltf) => {
+          if (renderSig !== null && currentRenderedPetId !== renderSig) return;
+          const model = gltf.scene;
+          model.updateMatrixWorld(true);
+
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = (cfg.targetSize || 1.0) / maxDim;
+
+          const holder = new THREE.Group();
+          model.scale.setScalar(scale);
+          model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          holder.rotation.y = cfg.rotY || 0;
+
+          model.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              child.frustumCulled = false;
+
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              mats.forEach((m) => {
+                if (!m) return;
+                if (m.map && typeof THREE.SRGBColorSpace !== 'undefined') {
+                  m.map.colorSpace = THREE.SRGBColorSpace;
+                }
+                if ('metalness' in m) m.metalness = 0.0;
+                if ('roughness' in m) m.roughness = 0.6;
+                if ('emissive' in m) {
+                  if (m.map) {
+                    m.emissive.setHex(0xffffff);
+                    m.emissiveMap = m.map;
+                  } else if (m.color) {
+                    m.emissive.copy(m.color);
+                  }
+                  m.emissiveIntensity = 0.25;
+                }
+                m.needsUpdate = true;
+              });
+            }
+          });
+
+          holder.add(model);
+          g.add(holder);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            if (!Array.isArray(window.petGlbMixers)) window.petGlbMixers = [];
+            const mixer = new THREE.AnimationMixer(model);
+            const walkClip = gltf.animations.find(c => /walk|run|move|trot/i.test(c.name)) || gltf.animations[0];
+            mixer.clipAction(walkClip).play();
+            window.petGlbMixers.push(mixer);
+          }
+        }, undefined, (err) => {
+          console.warn('โหลดโมเดลสัตว์เลี้ยงไม่สำเร็จ:', cfg.file, err);
         });
-        const wattle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), redM);
-        wattle.position.set(0, 0.64, 0.41); g.add(wattle);
-
-        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 4), orangeM);
-        beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.74, 0.47); g.add(beak);
-
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.16), whiteM);
-        tail.position.set(0, 0.56, -0.34); tail.rotation.x = -0.35; g.add(tail);
-
-        [-1, 1].forEach(side => {
-          const pivot = new THREE.Group();
-          pivot.position.set(side * 0.27, 0.5, 0);
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.4), whiteM);
-          wing.position.set(side * 0.04, -0.08, -0.02);
-          pivot.add(wing); g.add(pivot);
-          animEntry.wings.push({ mesh: pivot, side, baseZ: side * 0.15 });
-
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.07), orangeM);
-          leg.position.set(side * 0.13, 0.11, 0.02); g.add(leg);
-          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.2), orangeM);
-          foot.position.set(side * 0.13, 0.02, 0.06); g.add(foot);
-        });
-        animEntry.flapSpeed = 12; animEntry.flapAmp = 0.35;
 
       } else if (petId === 'duck') {
         const bodyMat = mat(0xfef08a), billMat = mat(0xf97316);
@@ -3240,6 +3273,7 @@ function normalizePlotsArray(arr) {
 
       window.dragonAnimTargets = [];
       window.petAnimTargets = [];
+      window.petGlbMixers = [];
       while (petGroup.children.length > 0) petGroup.remove(petGroup.children[0]);
       if (list.length === 0) return;
 
@@ -6570,14 +6604,32 @@ function ensureAll17CropsInShop(targetList) {
             entry.tails.forEach(t => {
               t.mesh.rotation[t.axis] = Math.sin(elapsedTotal * t.speed) * t.amp;
             });
-            entry.ears.forEach(e => {
+           entry.ears.forEach(e => {
               e.mesh.rotation.z = e.side * 0.14 + Math.sin(elapsedTotal * 7 + e.side) * 0.1;
             });
           });
         }
+        if (Array.isArray(window.dragonAnimTargets)) {
+          window.dragonAnimTargets.forEach(d => {
+            const flap = Math.sin(elapsedTotal * 7.5) * 0.45;
+            if (d.leftWing) d.leftWing.rotation.z = -flap;
+            if (d.rightWing) d.rightWing.rotation.z = flap;
+            if (d.tailGroup) {
+              d.tailGroup.rotation.y = Math.sin(elapsedTotal * 5.0) * 0.25;
+              d.tailGroup.rotation.x = Math.cos(elapsedTotal * 5.0) * 0.08;
+            }
+            if (d.body) {
+              d.body.rotation.x = Math.sin(elapsedTotal * 7.5 - 0.5) * 0.06;
+            }
+          });
+        }
+        if (Array.isArray(window.petGlbMixers)) {
+          window.petGlbMixers.forEach(m => m.update(dt));
+        }
       } else {
         petGroup.visible = false;
       }
+      
       // Robot Animation
       if (state.robotMode !== 'idle') {
         state.robotTimer -= dt;
