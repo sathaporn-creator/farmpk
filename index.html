@@ -101,6 +101,7 @@
   <!-- Three.js, OrbitControls & Tone.js via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 
   <style>
@@ -3075,14 +3076,8 @@ function normalizePlotsArray(arr) {
       const plantGroup = new THREE.Group();
       plantGroup.position.y = 0.22; pGroup.add(plantGroup);
 
-      const weedGroup = new THREE.Group();
+const weedGroup = new THREE.Group();
       weedGroup.position.y = 0.22; weedGroup.visible = false;
-      const weedMat = new THREE.MeshStandardMaterial({ color: 0x556b2f, flatShading: true });
-      [[-0.5, -0.4], [0.55, 0.45], [-0.45, 0.5], [0.48, -0.45]].forEach(([wx, wz]) => {
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 4), weedMat);
-        blade.position.set(wx, 0.25, wz); blade.rotation.z = (wx > 0 ? -0.3 : 0.3);
-        weedGroup.add(blade);
-      });
       pGroup.add(weedGroup);
 
       const iceMesh = new THREE.Mesh(
@@ -3104,56 +3099,231 @@ function normalizePlotsArray(arr) {
 
       plotObjects.push({
         id: i, group: pGroup, frameMesh: frame, soilMesh: soil, lockMesh: lockMesh, plantGroup,
-        weedGroup, iceMesh, barGroup, barFill, volcanicDecor, goldDecor, renderedSig: ''
-       });
+        weedGroup, weedLoaded: false, iceMesh, barGroup, barFill, volcanicDecor, goldDecor, renderedSig: ''
+      });
     }
 
-    function createCropMesh(cropKey, isDead, isGold) {
-      const g = new THREE.Group();
-      const leafMat = new THREE.MeshStandardMaterial({ color: isDead ? 0x636e72 : 0x2ecc71, flatShading: true });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd32a, emissive: 0xffa502, emissiveIntensity: 0.35, flatShading: true });
-      const getMat = (hex) => isDead ? leafMat : (isGold ? goldMat : new THREE.MeshStandardMaterial({ color: hex, flatShading: true }));
+    // =========================================================================
+    // ระบบโหลดและแคชโมเดล .GLB จาก GitHub Pages (17 พืช + วัชพืชกอหญ้า)
+    // =========================================================================
+    const MODEL_BASE_URL = 'https://sathaporn-creator.github.io/farmpk/models/';
+    const WEED_STAGE_MODELS = ['Grass_1.glb', 'Grass_2.glb', 'Grass_3.glb', 'Grass_4.glb'];
 
-      if (cropKey === 'morning_glory') {
-        for (let k = 0; k < 5; k++) {
-          const ang = (k / 5) * Math.PI * 2;
-          const stalk = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.85, 5), getMat(0x2ecc71));
-          stalk.position.set(Math.cos(ang) * 0.22, 0.42, Math.sin(ang) * 0.22);
-          stalk.rotation.z = Math.cos(ang) * -0.25;
-          g.add(stalk);
-        }
-      } else if (cropKey === 'tomato') {
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), getMat(0xe74c3c));
-        body.position.y = 0.44; body.castShadow = true; g.add(body);
-        const stem = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.24, 5), leafMat);
-        stem.position.y = 0.9; stem.rotation.x = Math.PI; g.add(stem);
-      } else if (cropKey === 'carrot') {
-        const body = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 7), getMat(0xff8c00));
-        body.position.y = 0.48; body.rotation.x = Math.PI; body.castShadow = true; g.add(body);
-        for (let k = 0; k < 3; k++) {
-          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.45, 5), leafMat);
-          leaf.position.y = 1.05; leaf.rotation.z = (k - 1) * 0.4; g.add(leaf);
-        }
-      } else if (cropKey === 'strawberry') {
-        const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.82, 8), getMat(0xff4757));
-        body.position.y = 0.44; body.rotation.x = Math.PI; body.castShadow = true; g.add(body);
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.1, 0.15, 6), leafMat);
-        top.position.y = 0.86; g.add(top);
-      } else if (cropKey === 'durian') {
-        const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 1), getMat(0xf1c40f));
-        body.position.y = 0.55; body.castShadow = true; g.add(body);
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0x8d5524, flatShading: true }));
-        stem.position.y = 1.15; g.add(stem);
-      } else {
-        const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52, 0), getMat(0x9be564));
-        head.position.y = 0.46; head.castShadow = true; g.add(head);
+const CROP_STAGE_MODELS = {
+      // พืชเดิม 8 ชนิด (ใช้ระยะ _1 ถึง _4 ที่ยืนต้นในดิน โดย _4 คือโตเต็มวัยพร้อมเก็บเกี่ยว)
+      morning_glory: ['Rice_1.glb', 'Rice_2.glb', 'Rice_3.glb', 'Rice_4.glb'],
+      rice:          ['Rice_1.glb', 'Rice_2.glb', 'Rice_3.glb', 'Rice_4.glb'],
+      tomato:        ['Tomato_1.glb', 'Tomato_2.glb', 'Tomato_3.glb', 'Tomato_4.glb'],
+      carrot:        ['Carrot_1.glb', 'Carrot_2.glb', 'Carrot_3.glb', 'Carrot_4.glb'],
+      cabbage:       ['Lettuce_1.glb', 'Lettuce_2.glb', 'Lettuce_3.glb', 'Lettuce_4.glb'],
+      lettuce:       ['Lettuce_1.glb', 'Lettuce_2.glb', 'Lettuce_3.glb', 'Lettuce_4.glb'],
+      strawberry:    ['BushBerries_1.glb', 'BushBerries_2.glb', 'BushBerries_3.glb', 'BushBerries_4.glb'],
+      bush_berries:  ['BushBerries_1.glb', 'BushBerries_2.glb', 'BushBerries_3.glb', 'BushBerries_4.glb'],
+      durian:        ['Cactus_1.glb', 'Cactus_2.glb', 'Cactus_3.glb', 'Cactus_4.glb'],
+      cactus:        ['Cactus_1.glb', 'Cactus_2.glb', 'Cactus_3.glb', 'Cactus_4.glb'],
+      melon:         ['Watermelon_1.glb', 'Watermelon_2.glb', 'Watermelon_3.glb', 'Watermelon_4.glb'],
+      watermelon:    ['Watermelon_1.glb', 'Watermelon_2.glb', 'Watermelon_3.glb', 'Watermelon_4.glb'],
+      grape:         ['Flower_1.glb', 'Flower_2.glb', 'Flower_3.glb', 'Flower_4.glb'],
+      flower:        ['Flower_1.glb', 'Flower_2.glb', 'Flower_3.glb', 'Flower_4.glb'],
+
+      // พืชใหม่ 9 ชนิด
+      wheat:         ['Wheat_1.glb', 'Wheat_2.glb', 'Wheat_3.glb', 'Wheat_4.glb'],
+      beet:          ['Beet_1.glb', 'Beet_2.glb', 'Beet_3.glb', 'Beet_4.glb'],
+      corn:          ['Corn_1.glb', 'Corn_2.glb', 'Corn_3.glb', 'Corn_4.glb'],
+      pumpkin:       ['Pumpkin_1.glb', 'Pumpkin_2.glb', 'Pumpkin_3.glb', 'Pumpkin_4.glb'],
+      mushroom:      ['Mushroom_1.glb', 'Mushroom_2.glb', 'Mushroom_3.glb', 'Mushroom_4.glb'],
+      bamboo:        ['Bamboo_1.glb', 'Bamboo_2.glb', 'Bamboo_3.glb', 'Bamboo_4.glb'],
+      orange:        ['Orange_1.glb', 'Orange_2.glb', 'Orange_3.glb', 'Orange_4.glb'],
+      apple:         ['Apple_1.glb', 'Apple_2.glb', 'Apple_3.glb', 'Apple_4.glb'],
+      palm_tree:     ['PalmTree_1.glb', 'PalmTree_2.glb', 'PalmTree_3.glb', 'PalmTree_4.glb']
+    };
+
+    const pkGlbLoader = new THREE.GLTFLoader();
+    const pkGlbCache = {};
+    const pkGlbPending = {};
+
+    function loadGlbNormalized(fileName, targetMaxDim, callback) {
+      const cacheKey = `${fileName}_${targetMaxDim}`;
+      if (pkGlbCache[cacheKey]) {
+        callback(pkGlbCache[cacheKey].clone());
+        return;
       }
-      return g;
+      const url = MODEL_BASE_URL + fileName;
+      if (!pkGlbPending[url]) {
+        pkGlbPending[url] = [];
+        pkGlbLoader.load(url, (gltf) => {
+          const rawScene = gltf.scene;
+          pkGlbPending[url].forEach(cb => cb(rawScene));
+          delete pkGlbPending[url];
+        }, undefined, (err) => {
+          console.warn('โหลดโมเดลไม่สำเร็จ:', fileName, err);
+          delete pkGlbPending[url];
+        });
+      }
+      pkGlbPending[url].push((rawScene) => {
+        if (!pkGlbCache[cacheKey]) {
+          const cloned = rawScene.clone();
+
+
+// ปรับค่าสีทั้ง Vertex Colors และ Material ให้สว่างสดใสสมจริงทั้ง 17 ชนิด
+        const _tmpCol = new THREE.Color();
+        const _tmpHsl = { h: 0, s: 0, l: 0 };
+        const brightenColor = (col) => {
+          if (typeof col.convertLinearToSRGB === 'function') col.convertLinearToSRGB();
+          col.getHSL(_tmpHsl);
+          _tmpHsl.l = Math.min(0.68, Math.pow(Math.max(0, _tmpHsl.l), 0.68));
+          if (_tmpHsl.s > 0.08) _tmpHsl.s = Math.min(1.0, _tmpHsl.s * 1.2);
+          col.setHSL(_tmpHsl.h, _tmpHsl.s, _tmpHsl.l);
+        };
+
+        cloned.traverse((child) => {
+          if (child.isMesh && child.material) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+
+            const hasVtxCol = Boolean(child.geometry && child.geometry.attributes && child.geometry.attributes.color);
+            if (hasVtxCol) {
+              child.geometry = child.geometry.clone();
+              const vAttr = child.geometry.attributes.color;
+              for (let i = 0; i < vAttr.count; i++) {
+                _tmpCol.fromBufferAttribute(vAttr, i);
+                brightenColor(_tmpCol);
+                vAttr.setXYZ(i, _tmpCol.r, _tmpCol.g, _tmpCol.b);
+              }
+              vAttr.needsUpdate = true;
+            }
+
+            const convertToBrightMat = (origMat) => {
+              const m = origMat.clone();
+              if (m.map) {
+                if ('colorSpace' in m.map && THREE.NoColorSpace) m.map.colorSpace = THREE.NoColorSpace;
+                else if (THREE.LinearEncoding) m.map.encoding = THREE.LinearEncoding;
+                m.map.needsUpdate = true;
+              }
+              const c = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+              if (!hasVtxCol) brightenColor(c);
+
+              return new THREE.MeshLambertMaterial({
+                color: c,
+                map: m.map || null,
+                vertexColors: hasVtxCol || Boolean(m.vertexColors),
+                emissive: hasVtxCol ? new THREE.Color(0x000000) : c,
+                emissiveIntensity: hasVtxCol ? 0 : 0.22,
+                transparent: Boolean(m.transparent),
+                opacity: typeof m.opacity === 'number' ? m.opacity : 1,
+                alphaTest: m.alphaTest || 0,
+                side: m.side !== undefined ? m.side : THREE.FrontSide
+              });
+            };
+            child.material = Array.isArray(child.material)
+              ? child.material.map(convertToBrightMat)
+              : convertToBrightMat(child.material);
+          }
+        });
+
+          const box = new THREE.Box3().setFromObject(cloned);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          cloned.scale.setScalar(targetMaxDim / maxDim);
+
+          const scaledBox = new THREE.Box3().setFromObject(cloned);
+          const center = new THREE.Vector3();
+          scaledBox.getCenter(center);
+          cloned.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+          const wrapper = new THREE.Group();
+          wrapper.add(cloned);
+          pkGlbCache[cacheKey] = wrapper;
+        }
+        callback(pkGlbCache[cacheKey].clone());
+      });
+    }
+
+function populateWeedGroup(pObj) {
+      if (pObj.weedLoaded) return;
+      pObj.weedLoaded = true;
+      const spots = [
+        { x: -0.46, z: -0.42, file: WEED_STAGE_MODELS[0], rot: 0.4 },
+        { x:  0.48, z:  0.44, file: WEED_STAGE_MODELS[1], rot: 2.1 },
+        { x: -0.42, z:  0.46, file: WEED_STAGE_MODELS[2], rot: 3.8 },
+        { x:  0.45, z: -0.42, file: WEED_STAGE_MODELS[3], rot: 5.2 }
+      ];
+      spots.forEach(sp => {
+        loadGlbNormalized(sp.file, 0.58, (grassMesh) => {
+          grassMesh.traverse((child) => {
+            if (child.isMesh && child.material) {
+              const makeWeedMat = (origMat) => {
+                const m = origMat.clone();
+                m.map = null;
+                m.vertexColors = false;
+                m.color.setHex(0x558b2f);
+                if (m.emissive) {
+                  m.emissive.setHex(0x1b3b0b);
+                  m.emissiveIntensity = 0.25;
+                }
+                m.needsUpdate = true;
+                return m;
+              };
+              child.material = Array.isArray(child.material)
+                ? child.material.map(makeWeedMat)
+                : makeWeedMat(child.material);
+            }
+          });
+          grassMesh.position.set(sp.x, 0, sp.z);
+          grassMesh.rotation.y = sp.rot;
+          pObj.weedGroup.add(grassMesh);
+        });
+      });
+    }
+
+function attachCropGlbToPlot(pObj, cropKey, stageIdx, isDead, isGold, expectedSig) {
+      const stages = CROP_STAGE_MODELS[cropKey] || CROP_STAGE_MODELS.lettuce;
+      const clampedIdx = Math.min(stages.length - 1, Math.max(0, stageIdx));
+      const fileName = stages[clampedIdx];
+      if (!fileName) return;
+
+      const stageTargetSizes = [0.38, 0.62, 0.88, 1.12, 1.32];
+      const targetDim = stageTargetSizes[Math.min(stageTargetSizes.length - 1, Math.max(0, stageIdx))] || 1.0;
+
+      loadGlbNormalized(fileName, targetDim, (model) => {
+        if (pObj.renderedSig !== expectedSig) return;
+        while (pObj.plantGroup.children.length > 0) pObj.plantGroup.remove(pObj.plantGroup.children[0]);
+
+        model.traverse((child) => {
+          if (child.isMesh && child.material) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+            const fixMat = (origMat) => {
+              const m = origMat.clone();
+              if (typeof m.metalness === 'number') m.metalness = 0.0;
+              if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.55);
+
+              if (isDead) {
+                m.color.setHex(0x636e72);
+              } else if (isGold) {
+                m.color.setHex(0xffd32a);
+                if (m.emissive) {
+                  m.emissive.setHex(0xffa502);
+                  m.emissiveIntensity = 0.35;
+                }
+              }
+              m.needsUpdate = true;
+              return m;
+            };
+            child.material = Array.isArray(child.material)
+              ? child.material.map(fixMat)
+              : fixMat(child.material);
+          }
+        });
+        pObj.plantGroup.add(model);
+      });
     }
 
     function getActiveFarmData() {
       return state.visitingFriend ? state.visitingFriend.gameData : state;
     }
+
     function renderHouse3DModel(houseGroup, rawLv) {
       if (!houseGroup) return;
       const lv = Math.min(MAX_HOUSE_LEVEL, Math.max(1, Number(rawLv) || 1));
@@ -3186,13 +3356,11 @@ function normalizePlotsArray(arr) {
         return m;
       };
 
-      // ฐานยกพื้นสำหรับปราสาทและพระราชวัง (Lv.13+)
       const baseH = lv >= 17 ? 0.55 : (lv >= 13 ? 0.35 : 0);
       if (baseH > 0) {
         addBox(3.4, baseH, 2.8, lv >= 17 ? 0xf5f6fa : 0xb2bec3, 0, baseH / 2, 0);
       }
 
-      // สีผนังและหลังคาตามยุค
       let wallCol = 0xffeaa7;
       let roofCol = 0xd63031;
       if (lv >= 4 && lv <= 7) { wallCol = 0xfdcb6e; roofCol = 0xe17055; }
@@ -3201,14 +3369,12 @@ function normalizePlotsArray(arr) {
       else if (lv >= 13 && lv <= 16) { wallCol = 0xdfe6e9; roofCol = 0x00b894; }
       else if (lv >= 17) { wallCol = 0xffffff; roofCol = 0xf1c40f; }
 
-      // ตัวอาคารหลักชั้น 1
       const w1 = lv >= 9 ? 2.4 : 1.9;
       const d1 = lv >= 9 ? 1.9 : 1.5;
       const h1 = 1.25;
       addBox(w1, h1, d1, wallCol, 0, baseH + h1 / 2, 0);
-      addBox(0.45, 0.78, 0.08, 0x6d4c41, 0, baseH + 0.39, d1 / 2 + 0.02); // ประตู
+      addBox(0.45, 0.78, 0.08, 0x6d4c41, 0, baseH + 0.39, d1 / 2 + 0.02);
 
-      // Lv.2+: รั้วไม้และพุ่มดอกไม้หน้าบ้าน
       if (lv >= 2) {
         addBox(0.75, 0.25, 0.06, 0xd7ccc8, -0.85, baseH + 0.13, d1 / 2 + 0.38);
         addBox(0.75, 0.25, 0.06, 0xd7ccc8, 0.85, baseH + 0.13, d1 / 2 + 0.38);
@@ -3219,19 +3385,16 @@ function normalizePlotsArray(arr) {
         });
       }
 
-      // Lv.3+: ระเบียงหน้าบ้านและหน้าต่างกระจก
       if (lv >= 3) {
         addBox(w1 + 0.2, 0.12, 0.45, 0xa1887f, 0, baseH + 0.06, d1 / 2 + 0.2);
         addBox(0.35, 0.35, 0.08, 0x74b9ff, -0.58, baseH + 0.72, d1 / 2 + 0.02, { emissive: 0x0984e3, emissiveIntensity: 0.2 });
         addBox(0.35, 0.35, 0.08, 0x74b9ff, 0.58, baseH + 0.72, d1 / 2 + 0.02, { emissive: 0x0984e3, emissiveIntensity: 0.2 });
       }
 
-      // Lv.4+: ปล่องไฟอิฐ
       if (lv >= 4 && lv < 17) {
         addBox(0.28, 0.9, 0.28, 0xc0392b, 0.65, baseH + h1 + 0.65, -0.25);
       }
 
-      // Lv.5+: ต่อเติมชั้น 2
       let topY = baseH + h1;
       if (lv >= 5) {
         const w2 = w1 * 0.82;
@@ -3240,14 +3403,12 @@ function normalizePlotsArray(arr) {
         addBox(w2, h2, d2, wallCol, 0, topY + h2 / 2, -0.05);
         topY += h2;
 
-        // Lv.6+: ระเบียงชมวิวชั้น 2
         if (lv >= 6) {
           addBox(w2 + 0.1, 0.1, 0.42, 0xdfe6e9, 0, baseH + h1 + 0.05, d2 / 2 + 0.15);
           addBox(w2 + 0.1, 0.22, 0.05, 0xb2bec3, 0, baseH + h1 + 0.2, d2 / 2 + 0.34);
         }
       }
 
-      // หลังคาหลัก (Lv.1-16 ทรงปิรามิด / Lv.17-20 โดมทองคำ)
       if (lv < 17) {
         addCone(lv >= 9 ? 1.85 : 1.55, 1.05, 4, roofCol, 0, topY + 0.52, -0.03, Math.PI / 4);
       } else {
@@ -3259,7 +3420,6 @@ function normalizePlotsArray(arr) {
         houseGroup.add(dome);
       }
 
-      // Lv.7+: โรงเก็บเครื่องมือ / เรือนกระจกเพาะชำฝั่งขวา (Lv.14+ เรืองแสง)
       if (lv >= 7) {
         const isGreenhouse = lv >= 14;
         addBox(0.85, 0.85, 1.1, isGreenhouse ? 0x55efc4 : 0xd7ccc8, w1 / 2 + 0.42, baseH + 0.425, 0,
@@ -3267,7 +3427,6 @@ function normalizePlotsArray(arr) {
         addCone(0.78, 0.55, 4, isGreenhouse ? 0x00b894 : roofCol, w1 / 2 + 0.42, baseH + 1.12, 0, Math.PI / 4);
       }
 
-      // Lv.8+: โคมไฟเรืองแสงหน้าประตู
       if (lv >= 8) {
         [-0.36, 0.36].forEach(lx => {
           const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), mat(0xffeaa7, { emissive: 0xfdcb6e, emissiveIntensity: 0.9 }));
@@ -3276,7 +3435,6 @@ function normalizePlotsArray(arr) {
         });
       }
 
-      // Lv.10+: หอคอยฝั่งซ้าย / Lv.12+: หอคอยฝั่งขวาสมมาตร
       const towerH = lv >= 13 ? 2.65 : 2.15;
       const towerColor = lv >= 17 ? 0xf1c40f : roofCol;
       if (lv >= 10) {
@@ -3288,24 +3446,20 @@ function normalizePlotsArray(arr) {
         addCone(0.44, 0.75, 12, towerColor, w1 / 2 + 0.28, baseH + towerH + 0.37, -0.15);
       }
 
-      // Lv.11+: บ่อน้ำพุหน้าบ้าน
       if (lv >= 11) {
         addCyl(0.42, 0.46, 0.16, 14, 0xdfe6e9, 0, baseH + 0.08, d1 / 2 + 0.72);
         addCyl(0.34, 0.34, 0.18, 14, 0x74b9ff, 0, baseH + 0.09, d1 / 2 + 0.72, { emissive: 0x0984e3, emissiveIntensity: 0.35 });
       }
 
-      // Lv.15+: ธงโบกสะบัดบนยอดหอคอย
       if (lv >= 15) {
         addCyl(0.025, 0.025, 0.55, 6, 0xf1c40f, -w1 / 2 - 0.28, baseH + towerH + 0.9, -0.15);
         addBox(0.32, 0.18, 0.03, 0xff7675, -w1 / 2 - 0.12, baseH + towerH + 1.05, -0.15);
       }
 
-      // Lv.16+: ยอดแหลมสีเงิน
       if (lv >= 16) {
         addCone(0.18, 0.65, 8, 0xecf0f1, 0, topY + 1.15, -0.05, 0, { metalness: 0.8, roughness: 0.15 });
       }
 
-      // Lv.18+: เสาคริสตัลล้อมรอบพระราชวัง
       if (lv >= 18) {
         [[-1.45, 1.15], [1.45, 1.15], [-1.45, -1.15], [1.45, -1.15]].forEach(([px, pz]) => {
           addCyl(0.1, 0.12, 1.55, 8, 0xffffff, px, baseH + 0.775, pz);
@@ -3319,7 +3473,6 @@ function normalizePlotsArray(arr) {
         });
       }
 
-      // Lv.19+: คริสตัลลอยหมุนได้เหนือยอดโดม
       if (lv >= 19) {
         const skyCrystal = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.32, 0),
@@ -3330,7 +3483,6 @@ function normalizePlotsArray(arr) {
         houseGroup.userData.animParts.push(skyCrystal);
       }
 
-      // Lv.20: วงแหวนแสงสีทองเรืองแสงรอบพระราชวัง
       if (lv >= 20) {
         const auraRing = new THREE.Mesh(
           new THREE.TorusGeometry(2.15, 0.05, 10, 40),
@@ -3347,9 +3499,9 @@ function normalizePlotsArray(arr) {
       const farm = getActiveFarmData();
       buildHouseModel(farm.houseLevel || 1, farm.prestigeDecor || 0);
       const friendPets = Array.isArray(farm.activePets) && farm.activePets.length > 0
-    ? farm.activePets
-    : String(farm.activePet || '').split(',').map(s => s.trim()).filter(Boolean);
-  build3DPetModel(state.visitingFriend ? friendPets : getActivePetsList());
+        ? farm.activePets
+        : String(farm.activePet || '').split(',').map(s => s.trim()).filter(Boolean);
+      build3DPetModel(state.visitingFriend ? friendPets : getActivePetsList());
       shieldDomeMesh.visible = ((farm.shields && (farm.shields.shield + farm.shields.reflect)) > 0);
 
       for (let i = 0; i < MAX_PLOTS; i++) {
@@ -3360,28 +3512,32 @@ function normalizePlotsArray(arr) {
 
         pObj.lockMesh.visible = !unlocked;
         pObj.soilMesh.visible = unlocked;
-        pObj.weedGroup.visible = unlocked && Boolean(pData.hasWeed);
+
+        const hasWeed = unlocked && Boolean(pData.hasWeed);
+        pObj.weedGroup.visible = hasWeed;
+        if (hasWeed) populateWeedGroup(pObj);
+
         pObj.iceMesh.visible = unlocked && Boolean(pData.frozen);
 
         if (unlocked) {
-      const sTier = Number(pData.soilTier) || 0;
-      if (pObj.frameMesh) {
-        pObj.frameMesh.material = sTier === 2 ? frameGoldMat : (sTier === 1 ? frameVolcanicMat : frameNormalMat);
-      }
-      if (pObj.volcanicDecor) pObj.volcanicDecor.visible = (sTier === 1);
-      if (pObj.goldDecor) pObj.goldDecor.visible = (sTier === 2);
+          const sTier = Number(pData.soilTier) || 0;
+          if (pObj.frameMesh) {
+            pObj.frameMesh.material = sTier === 2 ? frameGoldMat : (sTier === 1 ? frameVolcanicMat : frameNormalMat);
+          }
+          if (pObj.volcanicDecor) pObj.volcanicDecor.visible = (sTier === 1);
+          if (pObj.goldDecor) pObj.goldDecor.visible = (sTier === 2);
 
-      if (pData.hardSoil > 0) pObj.soilMesh.material = soilHardMat;
-      else if (pData.mulched) pObj.soilMesh.material = soilMulchMat;
-      else if (pData.lockedUntil && Date.now() < pData.lockedUntil) pObj.soilMesh.material = soilLockedMat;
-      else if (sTier === 2) pObj.soilMesh.material = soilGoldMat;
-      else if (sTier === 1) pObj.soilMesh.material = soilVolcanicMat;
-      else pObj.soilMesh.material = soilNormalMat;
-      } else {
-      if (pObj.frameMesh) pObj.frameMesh.material = frameNormalMat;
-      if (pObj.volcanicDecor) pObj.volcanicDecor.visible = false;
-      if (pObj.goldDecor) pObj.goldDecor.visible = false;
-      }
+          if (pData.hardSoil > 0) pObj.soilMesh.material = soilHardMat;
+          else if (pData.mulched) pObj.soilMesh.material = soilMulchMat;
+          else if (pData.lockedUntil && Date.now() < pData.lockedUntil) pObj.soilMesh.material = soilLockedMat;
+          else if (sTier === 2) pObj.soilMesh.material = soilGoldMat;
+          else if (sTier === 1) pObj.soilMesh.material = soilVolcanicMat;
+          else pObj.soilMesh.material = soilNormalMat;
+        } else {
+          if (pObj.frameMesh) pObj.frameMesh.material = frameNormalMat;
+          if (pObj.volcanicDecor) pObj.volcanicDecor.visible = false;
+          if (pObj.goldDecor) pObj.goldDecor.visible = false;
+        }
 
         if (!unlocked || !pData.crop) {
           if (pObj.renderedSig !== '') {
@@ -3392,22 +3548,22 @@ function normalizePlotsArray(arr) {
           continue;
         }
 
-        const sig = `${pData.crop}_${pData.dead}_${pData.isGold}`;
-        if (pObj.renderedSig !== sig) {
-          while (pObj.plantGroup.children.length > 0) pObj.plantGroup.remove(pObj.plantGroup.children[0]);
-          pObj.plantGroup.add(createCropMesh(pData.crop, pData.dead, pData.isGold));
-          pObj.renderedSig = sig;
-        }
-
         const shopDef = getShopItem(pData.crop) || { growSec: 8 };
         const ratio = Math.min(1, pData.progress / shopDef.growSec);
+        const stageIdx = (pData.ready || ratio >= 1) ? 4 : Math.min(3, Math.max(0, Math.floor(ratio * 4)));
+
+        const sig = `${pData.crop}_${stageIdx}_${Boolean(pData.dead)}_${Boolean(pData.isGold)}`;
+        if (pObj.renderedSig !== sig) {
+          pObj.renderedSig = sig;
+          attachCropGlbToPlot(pObj, pData.crop, stageIdx, pData.dead, pData.isGold, sig);
+        }
 
         if (pData.ready || pData.dead) {
           pObj.barGroup.visible = false;
-          pObj.plantGroup.scale.setScalar(pData.dead ? 0.85 : 1.18);
+          pObj.plantGroup.scale.setScalar(pData.dead ? 0.92 : 1.06);
         } else {
           pObj.barGroup.visible = true;
-          pObj.plantGroup.scale.setScalar(0.28 + ratio * 0.72);
+          pObj.plantGroup.scale.setScalar(1.0);
           pObj.barFill.scale.x = Math.max(0.01, ratio);
         }
       }
@@ -3415,16 +3571,14 @@ function normalizePlotsArray(arr) {
       if (typeof updatePlotFertilizerVisuals === 'function') {
         updatePlotFertilizerVisuals();
       }
-      // ย้ำสีดินภูเขาไฟ/ทองคำอีกครั้งหลังอัปเดตเอฟเฟกต์ปุ๋ย
-     for (let i = 0; i < farm.unlockedPlots; i++) {
-     const pData = farm.plots[i] || {};
-     const pObj = plotObjects[i];
-     if (!pObj || pData.hardSoil > 0 || pData.mulched || (pData.lockedUntil && Date.now() < pData.lockedUntil)) continue;
-     if (pData.soilTier === 2) pObj.soilMesh.material = soilGoldMat;
-     else if (pData.soilTier === 1) pObj.soilMesh.material = soilVolcanicMat;
-       }
+      for (let i = 0; i < farm.unlockedPlots; i++) {
+        const pData = farm.plots[i] || {};
+        const pObj = plotObjects[i];
+        if (!pObj || pData.hardSoil > 0 || pData.mulched || (pData.lockedUntil && Date.now() < pData.lockedUntil)) continue;
+        if (pData.soilTier === 2) pObj.soilMesh.material = soilGoldMat;
+        else if (pData.soilTier === 1) pObj.soilMesh.material = soilVolcanicMat;
+      }
 
-       // ลงสีขอบแปลงผักและแสดงของตกแต่งสวน 3D
       for (let i = 0; i < MAX_PLOTS; i++) {
         const pObj = plotObjects[i];
         if (!pObj || !pObj.frameMesh) continue;
@@ -5426,9 +5580,10 @@ function openFriendsModal() {
         })
         .withSuccessHandler(res => {
           if (!res || !res.success) return;
-          state.adminShopCache = Array.isArray(res.shopItems) ? res.shopItems : [];
-          state.shopItems = state.adminShopCache;
-          renderShopDock();
+        state.adminShopCache = Array.isArray(res.shopItems) ? res.shopItems : [];
+        ensureAll17CropsInShop(state.adminShopCache);
+        state.shopItems = state.adminShopCache;
+        renderShopDock();
 
           // 1. Resets
           document.getElementById('adm-resets-body').innerHTML = (res.requests || []).map(r => `
@@ -5533,7 +5688,8 @@ function openFriendsModal() {
       google.script.run.withSuccessHandler(res => {
         if (res && res.success) {
           state.shopItems = res.shopItems;
-          state.adminShopCache = res.shopItems;
+          ensureAll17CropsInShop(state.shopItems);
+          state.adminShopCache = state.shopItems;
           renderShopDock();
           showFloatingText('✅ อัปเดตราคาและเลเวลสินค้าแล้ว!', '#55efc4');
         }
@@ -5654,7 +5810,56 @@ function openFriendsModal() {
       p2.classList.toggle('invalid', p2.value && p1 !== p2.value);
     }
 
-function enterGame(res) {
+function ensureAll17CropsInShop(targetList) {
+      const list = Array.isArray(targetList) ? targetList : state.shopItems;
+      if (!Array.isArray(list)) return;
+
+      const renamed8 = {
+        morning_glory: { name: 'ข้าวเจ้า',    icon: '🌾' },
+        tomato:        { name: 'มะเขือเทศ',  icon: '🍅' },
+        carrot:        { name: 'แครอท',      icon: '🥕' },
+        cabbage:       { name: 'ผักกาดหอม',  icon: '🥬' },
+        strawberry:    { name: 'เบอร์รี่ป่า', icon: '🫐' },
+        durian:        { name: 'กระบองเพชร', icon: '🌵' },
+        melon:         { name: 'แตงโม',      icon: '🍉' },
+        grape:         { name: 'ดอกไม้',     icon: '🌸' }
+      };
+
+      list.forEach(item => {
+        if (item && renamed8[item.id]) {
+          item.name = renamed8[item.id].name;
+          item.icon = renamed8[item.id].icon;
+        }
+      });
+
+      const new9Crops = [
+        { id: 'wheat',     category: 'seed', name: 'ข้าวสาลี',   icon: '🌿', buyPrice: 25,  sellPrice: 48,   growSec: 15,  minLevel: 2,  effectType: 'crop', effectVal: 8,  riskVal: 0, permanent: false, active: true, desc: 'ธัญพืชสีทอง โตไว' },
+        { id: 'beet',      category: 'seed', name: 'บีทรูท',     icon: '🍠', buyPrice: 45,  sellPrice: 88,   growSec: 22,  minLevel: 3,  effectType: 'crop', effectVal: 12, riskVal: 0, permanent: false, active: true, desc: 'หัวบีทรูทสีม่วงแดง' },
+        { id: 'corn',      category: 'seed', name: 'ข้าวโพด',    icon: '🌽', buyPrice: 75,  sellPrice: 145,  growSec: 30,  minLevel: 4,  effectType: 'crop', effectVal: 16, riskVal: 0, permanent: false, active: true, desc: 'ข้าวโพดฝักใหญ่หวานกรอบ' },
+        { id: 'pumpkin',   category: 'seed', name: 'ฟักทอง',     icon: '🎃', buyPrice: 120, sellPrice: 235,  growSec: 45,  minLevel: 5,  effectType: 'crop', effectVal: 22, riskVal: 0, permanent: false, active: true, desc: 'ฟักทองลูกโตผลผลิตสูง' },
+        { id: 'mushroom',  category: 'seed', name: 'เห็ดหอม',    icon: '🍄', buyPrice: 180, sellPrice: 350,  growSec: 60,  minLevel: 6,  effectType: 'crop', effectVal: 28, riskVal: 0, permanent: false, active: true, desc: 'เห็ดหอมหายากราคาดี' },
+        { id: 'bamboo',    category: 'seed', name: 'ต้นไผ่',     icon: '🎋', buyPrice: 260, sellPrice: 510,  growSec: 75,  minLevel: 7,  effectType: 'crop', effectVal: 35, riskVal: 0, permanent: false, active: true, desc: 'กอไผ่เขียวขจีโตแข็งแรง' },
+        { id: 'orange',    category: 'seed', name: 'ต้นส้ม',     icon: '🍊', buyPrice: 380, sellPrice: 750,  growSec: 90,  minLevel: 8,  effectType: 'crop', effectVal: 45, riskVal: 0, permanent: false, active: true, desc: 'ต้นส้มผลดกสีสดใส' },
+        { id: 'apple',     category: 'seed', name: 'ต้นแอปเปิล', icon: '🍎', buyPrice: 520, sellPrice: 1050, growSec: 110, minLevel: 9,  effectType: 'crop', effectVal: 55, riskVal: 0, permanent: false, active: true, desc: 'ต้นแอปเปิลแดงผลผลิตพรีเมียม' },
+        { id: 'palm_tree', category: 'seed', name: 'ต้นปาล์ม',   icon: '🌴', buyPrice: 750, sellPrice: 1550, growSec: 140, minLevel: 10, effectType: 'crop', effectVal: 70, riskVal: 0, permanent: false, active: true, desc: 'ต้นปาล์มเขตร้อนมูลค่าสูงสุด' }
+      ];
+
+      new9Crops.forEach(crop => {
+        if (!list.some(x => x && x.id === crop.id)) {
+          let insertIdx = -1;
+          for (let i = list.length - 1; i >= 0; i--) {
+            if (list[i] && list[i].category === 'seed') {
+              insertIdx = i + 1;
+              break;
+            }
+          }
+          if (insertIdx >= 0) list.splice(insertIdx, 0, Object.assign({}, crop));
+          else list.unshift(Object.assign({}, crop));
+        }
+      });
+    }
+
+    function enterGame(res) {
       state.loggedIn = true;
       state.token = res.token;
       state.role = res.role || 'STUDENT';
@@ -5664,6 +5869,7 @@ function enterGame(res) {
       if (res.shopItems) state.shopItems = res.shopItems;
 
       ensureDefaultDecorPaintItems();
+      ensureAll17CropsInShop();
       if (res.logs) {
         state.logs = res.logs;
         state.lastSeenLogId = res.logs.length > 0 ? res.logs[0].id : '';
@@ -6181,8 +6387,14 @@ function enterGame(res) {
               }
               SFX.playChime(); needSync = true;
             } else {
-              const ratio = p.progress / def.growSec;
-              pObj.plantGroup.scale.setScalar(0.28 + ratio * 0.72);
+              const ratio = Math.min(1, p.progress / def.growSec);
+              const stageIdx = Math.min(3, Math.max(0, Math.floor(ratio * 4)));
+              const sig = `${p.crop}_${stageIdx}_${Boolean(p.dead)}_${Boolean(p.isGold)}`;
+              if (pObj.renderedSig !== sig) {
+                pObj.renderedSig = sig;
+                attachCropGlbToPlot(pObj, p.crop, stageIdx, p.dead, p.isGold, sig);
+              }
+              pObj.plantGroup.scale.setScalar(1.0);
               pObj.barFill.scale.x = Math.max(0.01, ratio);
             }
           } else if (p.crop && p.ready && !p.dead) {
