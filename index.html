@@ -12115,9 +12115,16 @@ window.claimCurrentEventReward = function() {
 
   
     // ============================================================================
-// 🐕 ADMIN STEAL PENALTY CONFIG (แอดมินตั้งค่าปรับเวลาขโมยแล้วโดนหมากัด)
+// ============================================================================
+// 🐾 ADMIN GUARD PET CONFIG (แอดมินตั้งค่าสัตว์เฝ้าสวน: สุนัข / มังกร / จิ้งจอก)
 // ============================================================================
 (function initAdminStealPenaltyConfig() {
+  const PETS = [
+    { key: 'dog', icon: '🐕', name: 'สุนัขเฝ้าสวน', badge: 'ระดับเริ่มต้น', defCoins: 15, defPct: 0, defChance: 75, bg: '#f8fafc', border: '#cbd5e1' },
+    { key: 'dragon', icon: '🐉', name: 'มังกรเฝ้าสวน', badge: 'ระดับกลาง-สูง', defCoins: 30, defPct: 0, defChance: 95, bg: '#fffbeb', border: '#fcd34d' },
+    { key: 'kitsune', icon: '🦊', name: 'จิ้งจอกเก้าหาง', badge: 'ระดับสูงสุด (กันผ้าคลุมได้เมื่อ 100%)', defCoins: 50, defPct: 0, defChance: 100, bg: '#fff1f2', border: '#fda4af' }
+  ];
+
   function injectAdminStealTab() {
     const adminBackdrop = document.getElementById('admin-modal-backdrop');
     if (!adminBackdrop || document.getElementById('adm-t-6')) return;
@@ -12128,62 +12135,61 @@ window.claimCurrentEventReward = function() {
     const tabBtn = document.createElement('button');
     tabBtn.className = 'tab-btn';
     tabBtn.id = 'adm-t-6';
-    tabBtn.textContent = '🐕 ตั้งค่าโดนหมากัด';
+    tabBtn.textContent = '🐾 ตั้งค่าสัตว์เฝ้าสวน';
     tabBtn.onclick = () => window.switchAdminTab(6);
     tabsBar.appendChild(tabBtn);
+
+    const cardsHtml = PETS.map(p => `
+      <div style="background:${p.bg}; border:1px solid ${p.border}; border-radius:10px; padding:11px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-size:14px; font-weight:800; color:#1e293b;">${p.icon} ${p.name}</span>
+          <span style="font-size:11px; background:#ffffff; border:1px solid ${p.border}; padding:2px 8px; border-radius:999px; color:#475569; font-weight:600;">${p.badge}</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:7px;">
+          <div>
+            <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:#334155;">💰 ปรับคงที่ (🪙)</label>
+            <input id="adm-${p.key}-bite-penalty" type="number" min="0" step="1" value="${p.defCoins}"
+              oninput="updateAllPetPreviews()"
+              style="width:100%; padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:13px; font-weight:700; background:#fff;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:#334155;">📊 หักเงินโจร (%)</label>
+            <input id="adm-${p.key}-bite-pct" type="number" min="0" max="100" step="1" value="${p.defPct}"
+              oninput="updateAllPetPreviews()"
+              style="width:100%; padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:13px; font-weight:700; background:#fff;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:#334155;">🎯 โอกาสกัด (%)</label>
+            <input id="adm-${p.key}-bite-chance" type="number" min="0" max="100" step="1" value="${p.defChance}"
+              oninput="updateAllPetPreviews()"
+              style="width:100%; padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:13px; font-weight:700; background:#fff;" />
+          </div>
+        </div>
+
+        <div id="adm-${p.key}-preview" style="font-size:11.5px; color:#334155; background:rgba(255,255,255,0.75); padding:5px 8px; border-radius:6px;">
+          ตัวอย่าง (โจรมี 1,000 🪙): โอกาสกัด ${p.defChance}% | เสียค่าทำขวัญ ${p.defCoins} 🪙
+        </div>
+      </div>
+    `).join('');
 
     const panel = document.createElement('div');
     panel.id = 'adm-p-6';
     panel.className = 'hidden';
     panel.innerHTML = `
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
-        <h3 style="margin:0 0 6px 0; font-size:15px; color:#1e293b;">🐕 ตั้งค่าปรับเวลาแอบขโมยผลผลิตแล้วโดนสัตว์เลี้ยงกัด</h3>
-        <p style="margin:0 0 12px 0; font-size:12px; color:#64748b;">
-          กำหนดได้ทั้ง <b>จำนวนเงินคงที่</b> และ <b>เปอร์เซ็นต์ (%) จากเงินของผู้ขโมย</b> (หากต้องการคิดเฉพาะ % ให้ใส่เงินคงที่เป็น 0)
-        </p>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
-              💰 ค่าปรับเงินคงที่ (เหรียญ 🪙)
-            </label>
-            <input id="adm-dog-bite-penalty" type="number" min="0" step="1" value="15"
-              oninput="updateDogBitePreview()"
-              style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
-              📊 หักเพิ่มตามเงินผู้ขโมย (%)
-            </label>
-            <input id="adm-dog-bite-pct" type="number" min="0" max="100" step="1" value="0"
-              oninput="updateDogBitePreview()"
-              style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
+      <div style="max-height:64vh; overflow-y:auto; padding-right:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <div style="font-size:12px; color:#64748b;">ตั้งค่าแยกตามสัตว์เลี้ยง (หากคิดเฉพาะ % ให้ใส่ค่าปรับคงที่เป็น 0)</div>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="btn btn-save" style="padding:4px 8px; font-size:11px;" onclick="applyPetGuardPreset('default')">ค่าเริ่มต้น</button>
+            <button type="button" class="btn btn-save" style="padding:4px 8px; font-size:11px;" onclick="applyPetGuardPreset('strict')">โหมดโหด (หัก %)</button>
           </div>
         </div>
 
-        <div style="margin-bottom:10px;">
-          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
-            🎯 โอกาสโดนสุนัขเฝ้าสวนไล่กัด (%) <span style="font-weight:400; color:#64748b;">(ค่าปกติ 75% | มังกร 95% | จิ้งจอก 100%)</span>
-          </label>
-          <input id="adm-dog-bite-chance" type="number" min="0" max="100" step="1" value="75"
-            oninput="updateDogBitePreview()"
-            style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
-        </div>
+        ${cardsHtml}
 
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(15, 0, 75)">ปกติ (15 🪙)</button>
-          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(100, 0, 75)">ปรับ 100 🪙</button>
-          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(0, 10, 75)">หัก 10%</button>
-          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(50, 5, 85)">50 🪙 + 5%</button>
-          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(0, 25, 90)">โหด 25% (โอกาส 90%)</button>
-        </div>
-
-        <div id="adm-dog-bite-preview" style="background:#fff1f2; border:1px dashed #fda4af; color:#be123c; padding:9px 12px; border-radius:8px; font-size:12px; line-height:1.5; margin-bottom:12px;">
-          ตัวอย่าง: โอกาสสุนัขกัด 75% | หากผู้ขโมยมีเงิน 1,000 🪙 จะเสียค่าทำขวัญ 15 🪙
-        </div>
-
-        <button type="button" class="btn btn-rank" style="width:100%; padding:10px; font-size:14px; font-weight:800;" onclick="saveAdminStealSettings()">
-          💾 บันทึกการตั้งค่าโดนหมากัด
+        <button type="button" class="btn btn-rank" style="width:100%; padding:10px; font-size:14px; font-weight:800; margin-top:4px;" onclick="saveAdminStealSettings()">
+          💾 บันทึกการตั้งค่าสัตว์เฝ้าสวนทั้งหมด
         </button>
       </div>
     `;
@@ -12205,26 +12211,33 @@ window.claimCurrentEventReward = function() {
     }
   }
 
-  window.setDogBitePreset = function(coins, pct, chance) {
-    const inpCoins = document.getElementById('adm-dog-bite-penalty');
-    const inpPct = document.getElementById('adm-dog-bite-pct');
-    const inpChance = document.getElementById('adm-dog-bite-chance');
-    if (inpCoins) inpCoins.value = coins;
-    if (inpPct) inpPct.value = pct;
-    if (inpChance) inpChance.value = chance;
-    updateDogBitePreview();
+  window.applyPetGuardPreset = function(mode) {
+    const presets = mode === 'strict'
+      ? { dog: [25, 5, 75], dragon: [50, 12, 95], kitsune: [100, 20, 100] }
+      : { dog: [15, 0, 75], dragon: [30, 0, 95], kitsune: [50, 0, 100] };
+
+    Object.entries(presets).forEach(([k, [coins, pct, chance]]) => {
+      const elC = document.getElementById(`adm-${k}-bite-penalty`);
+      const elP = document.getElementById(`adm-${k}-bite-pct`);
+      const elCh = document.getElementById(`adm-${k}-bite-chance`);
+      if (elC) elC.value = coins;
+      if (elP) elP.value = pct;
+      if (elCh) elCh.value = chance;
+    });
+    updateAllPetPreviews();
   };
 
-  window.updateDogBitePreview = function() {
-    const coins = Math.max(0, Math.floor(Number(document.getElementById('adm-dog-bite-penalty')?.value) || 0));
-    const pct = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-pct')?.value) || 0));
-    const chance = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-chance')?.value) || 0));
-    const box = document.getElementById('adm-dog-bite-preview');
-    if (!box) return;
+  window.updateAllPetPreviews = function() {
+    PETS.forEach(p => {
+      const coins = Math.max(0, Math.floor(Number(document.getElementById(`adm-${p.key}-bite-penalty`)?.value) || 0));
+      const pct = Math.min(100, Math.max(0, Number(document.getElementById(`adm-${p.key}-bite-pct`)?.value) || 0));
+      const chance = Math.min(100, Math.max(0, Number(document.getElementById(`adm-${p.key}-bite-chance`)?.value) || 0));
+      const box = document.getElementById(`adm-${p.key}-preview`);
+      if (!box) return;
 
-    const sampleWallet = 1000;
-    const totalLoss = coins + Math.floor(sampleWallet * (pct / 100));
-    box.innerHTML = `ตัวอย่าง: โอกาสสุนัขกัด <b>${chance}%</b> | หากผู้ขโมยมีเงิน 1,000 🪙 จะเสียค่าทำขวัญ <b>${totalLoss.toLocaleString()} 🪙</b> (${coins.toLocaleString()} + ${pct}%)`;
+      const totalLoss = coins + Math.floor(1000 * (pct / 100));
+      box.innerHTML = `ตัวอย่าง (โจรมี 1,000 🪙): โอกาสกัด <b>${chance}%</b> | เสียค่าทำขวัญ <b>${totalLoss.toLocaleString()} 🪙</b> (${coins.toLocaleString()} + ${pct}%)`;
+    });
   };
 
   window.loadAdminStealSettings = function() {
@@ -12232,42 +12245,43 @@ window.claimCurrentEventReward = function() {
     google.script.run.withSuccessHandler(res => {
       if (res && res.success && res.steal_penalty) {
         const cfg = res.steal_penalty;
-        const inpCoins = document.getElementById('adm-dog-bite-penalty');
-        const inpPct = document.getElementById('adm-dog-bite-pct');
-        const inpChance = document.getElementById('adm-dog-bite-chance');
-        if (inpCoins) inpCoins.value = Number(cfg.dogBitePenalty ?? 15);
-        if (inpPct) inpPct.value = Number(cfg.dogBitePercent ?? 0);
-        if (inpChance) inpChance.value = Number(cfg.dogBiteChance ?? 75);
-        updateDogBitePreview();
+        PETS.forEach(p => {
+          const elC = document.getElementById(`adm-${p.key}-bite-penalty`);
+          const elP = document.getElementById(`adm-${p.key}-bite-pct`);
+          const elCh = document.getElementById(`adm-${p.key}-bite-chance`);
+          if (elC) elC.value = Number(cfg[`${p.key}BitePenalty`] ?? p.defCoins);
+          if (elP) elP.value = Number(cfg[`${p.key}BitePercent`] ?? p.defPct);
+          if (elCh) elCh.value = Number(cfg[`${p.key}BiteChance`] ?? p.defChance);
+        });
+        updateAllPetPreviews();
       }
     }).getGameSettings();
   };
 
   window.saveAdminStealSettings = function() {
     if (!isAppsScript) return;
-    const coins = Math.max(0, Math.floor(Number(document.getElementById('adm-dog-bite-penalty')?.value) || 0));
-    const pct = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-pct')?.value) || 0));
-    const chance = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-chance')?.value) || 0));
+    const payload = {};
+    PETS.forEach(p => {
+      payload[`${p.key}BitePenalty`] = Math.max(0, Math.floor(Number(document.getElementById(`adm-${p.key}-bite-penalty`)?.value) || 0));
+      payload[`${p.key}BitePercent`] = Math.min(100, Math.max(0, Number(document.getElementById(`adm-${p.key}-bite-pct`)?.value) || 0));
+      payload[`${p.key}BiteChance`] = Math.min(100, Math.max(0, Number(document.getElementById(`adm-${p.key}-bite-chance`)?.value) || 0));
+    });
 
     google.script.run.withSuccessHandler(res => {
       if (res && res.success) {
         SFX.playCoin();
-        showFloatingText(`✅ บันทึกค่าปรับ (${coins.toLocaleString()} 🪙 + ${pct}% | โอกาสกัด ${chance}%) แล้ว!`, '#55efc4');
+        showFloatingText('✅ บันทึกการตั้งค่าสัตว์เฝ้าสวนทั้ง 3 ชนิดเรียบร้อยแล้ว!', '#55efc4');
       } else {
         SFX.playError();
         showFloatingText((res && res.message) || '❌ บันทึกไม่สำเร็จ', '#ff5e57');
       }
-    }).adminSaveGameSettings(state.token, 'steal_penalty', {
-      dogBitePenalty: coins,
-      dogBitePercent: pct,
-      dogBiteChance: chance
-    });
+    }).adminSaveGameSettings(state.token, 'steal_penalty', payload);
   };
 
   injectAdminStealTab();
   setInterval(injectAdminStealTab, 1000);
 })();
-    
+
 
   </script>
 
