@@ -53,7 +53,9 @@
         getEventStatus: (t) => ['rpc_get_event_status', { p_token: t }],
         joinEvent: (t, eid) => ['rpc_join_event', { p_token: t, p_event_id: String(eid || '') }],
         recordEventProgress: (t, act, item, qty) => ['rpc_record_event_progress', { p_token: t, p_action_type: act, p_item_id: String(item || ''), p_qty: Number(qty) || 1 }],
-        claimEventReward: (t, eid) => ['rpc_claim_event_reward', { p_token: t, p_event_id: String(eid || '') }]
+        claimEventReward: (t, eid) => ['rpc_claim_event_reward', { p_token: t, p_event_id: String(eid || '') }],
+        getGameSettings: () => ['rpc_get_game_settings', {}],
+        adminSaveGameSettings: (t, key, val) => ['rpc_admin_save_game_settings', { p_token: t, p_key: String(key || ''), p_val: safeJson(val, {}) }]
       }; 
 
 
@@ -89,6 +91,11 @@
         get run() { return createRunner(null, null); }
       };
     })();
+
+
+
+
+
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport"
@@ -2658,9 +2665,9 @@ const GLB_PET_CONFIG = {
         dragon:  { file: 'Dragon.glb',     targetSize: 3.65, rotY: 0, offsetY: 1.15, anim: 'Fast_Flying' },
         phoenix: {
           file: 'Raven.glb',
-          targetSize: 3.80,
+          targetSize: 10.50,
           rotY: 0,
-          offsetY: 1.45,
+          offsetY: 1.80,
           anim: 'raven_flyA',
           tintColor: 0xff5500,     // ส้มเพลิงสด
           emissiveColor: 0xffaa00, // ออร่าทองสว่าง
@@ -5217,7 +5224,13 @@ function renderShopDock() {
           if (!p.dead && !p.frozen) return showFloatingText('ต้นนี้ยังไม่ตายหรือแข็ง', '#ffeaa7', sp.x, sp.y);
           const pay = consumeOrBuyItem();
           if (!pay.ok) return;
-          p.dead = false; p.frozen = false;
+          p.dead = false;
+          p.frozen = false;
+          p.bugDamage = false;
+          p.hasWeed = false;
+          p.readyAt = p.ready ? Date.now() : 0;
+          syncPlotsVisual();
+          scheduleAutoSave();
           showFloatingText(`${pay.costText}🧪 ฟื้นฟูพืชสำเร็จ!`, '#55efc4', sp.x, sp.y);
         } else if (it.effectType === 'compost') {
           const pay = consumeOrBuyItem();
@@ -7067,7 +7080,17 @@ function ensureAll17CropsInShop(targetList) {
         }
         if (activePets.includes('phoenix') && Math.random() < dt * 0.08 * getPetStats('phoenix').powerMult) {
           const dp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && p.dead);
-          if (dp) { dp.dead = false; if (dp.ready) dp.readyAt = Date.now(); syncPlotsVisual(); showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00'); }
+          if (dp) {
+            dp.dead = false;
+            dp.bugDamage = false;
+            dp.frozen = false;
+            dp.hasWeed = false;
+            dp.readyAt = Date.now();
+            if (dp.plantedAt) dp.plantedAt = Date.now();
+            syncPlotsVisual();
+            scheduleAutoSave();
+            showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00');
+          }
         }
         if (activePets.includes('unicorn') && Math.random() < dt * 0.08 * getPetStats('unicorn').powerMult) {
           const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen));
@@ -12090,6 +12113,161 @@ window.claimCurrentEventReward = function() {
   }, 1500);
 })();
 
+  
+    // ============================================================================
+// 🐕 ADMIN STEAL PENALTY CONFIG (แอดมินตั้งค่าปรับเวลาขโมยแล้วโดนหมากัด)
+// ============================================================================
+(function initAdminStealPenaltyConfig() {
+  function injectAdminStealTab() {
+    const adminBackdrop = document.getElementById('admin-modal-backdrop');
+    if (!adminBackdrop || document.getElementById('adm-t-6')) return;
+    const tabsBar = adminBackdrop.querySelector('.auth-tabs');
+    const modalBox = adminBackdrop.querySelector('.modal-box');
+    if (!tabsBar || !modalBox) return;
+
+    const tabBtn = document.createElement('button');
+    tabBtn.className = 'tab-btn';
+    tabBtn.id = 'adm-t-6';
+    tabBtn.textContent = '🐕 ตั้งค่าโดนหมากัด';
+    tabBtn.onclick = () => window.switchAdminTab(6);
+    tabsBar.appendChild(tabBtn);
+
+    const panel = document.createElement('div');
+    panel.id = 'adm-p-6';
+    panel.className = 'hidden';
+    panel.innerHTML = `
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <h3 style="margin:0 0 6px 0; font-size:15px; color:#1e293b;">🐕 ตั้งค่าปรับเวลาแอบขโมยผลผลิตแล้วโดนสัตว์เลี้ยงกัด</h3>
+        <p style="margin:0 0 12px 0; font-size:12px; color:#64748b;">
+          กำหนดได้ทั้ง <b>จำนวนเงินคงที่</b> และ <b>เปอร์เซ็นต์ (%) จากเงินของผู้ขโมย</b> (หากต้องการคิดเฉพาะ % ให้ใส่เงินคงที่เป็น 0)
+        </p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
+              💰 ค่าปรับเงินคงที่ (เหรียญ 🪙)
+            </label>
+            <input id="adm-dog-bite-penalty" type="number" min="0" step="1" value="15"
+              oninput="updateDogBitePreview()"
+              style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
+              📊 หักเพิ่มตามเงินผู้ขโมย (%)
+            </label>
+            <input id="adm-dog-bite-pct" type="number" min="0" max="100" step="1" value="0"
+              oninput="updateDogBitePreview()"
+              style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#334155;">
+            🎯 โอกาสโดนสุนัขเฝ้าสวนไล่กัด (%) <span style="font-weight:400; color:#64748b;">(ค่าปกติ 75% | มังกร 95% | จิ้งจอก 100%)</span>
+          </label>
+          <input id="adm-dog-bite-chance" type="number" min="0" max="100" step="1" value="75"
+            oninput="updateDogBitePreview()"
+            style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; font-weight:700;" />
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(15, 0, 75)">ปกติ (15 🪙)</button>
+          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(100, 0, 75)">ปรับ 100 🪙</button>
+          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(0, 10, 75)">หัก 10%</button>
+          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(50, 5, 85)">50 🪙 + 5%</button>
+          <button type="button" class="btn btn-save" style="padding:4px 9px; font-size:11.5px;" onclick="setDogBitePreset(0, 25, 90)">โหด 25% (โอกาส 90%)</button>
+        </div>
+
+        <div id="adm-dog-bite-preview" style="background:#fff1f2; border:1px dashed #fda4af; color:#be123c; padding:9px 12px; border-radius:8px; font-size:12px; line-height:1.5; margin-bottom:12px;">
+          ตัวอย่าง: โอกาสสุนัขกัด 75% | หากผู้ขโมยมีเงิน 1,000 🪙 จะเสียค่าทำขวัญ 15 🪙
+        </div>
+
+        <button type="button" class="btn btn-rank" style="width:100%; padding:10px; font-size:14px; font-weight:800;" onclick="saveAdminStealSettings()">
+          💾 บันทึกการตั้งค่าโดนหมากัด
+        </button>
+      </div>
+    `;
+    modalBox.appendChild(panel);
+
+    if (typeof window.switchAdminTab === 'function' && !window.switchAdminTab._hasTab6) {
+      const prevSwitch = window.switchAdminTab;
+      window.switchAdminTab = function(n) {
+        prevSwitch(n);
+        [1, 2, 3, 4, 5, 6].forEach(i => {
+          const t = document.getElementById('adm-t-' + i);
+          const p = document.getElementById('adm-p-' + i);
+          if (t) t.classList.toggle('active', i === n);
+          if (p) p.classList.toggle('hidden', i !== n);
+        });
+        if (n === 6) loadAdminStealSettings();
+      };
+      window.switchAdminTab._hasTab6 = true;
+    }
+  }
+
+  window.setDogBitePreset = function(coins, pct, chance) {
+    const inpCoins = document.getElementById('adm-dog-bite-penalty');
+    const inpPct = document.getElementById('adm-dog-bite-pct');
+    const inpChance = document.getElementById('adm-dog-bite-chance');
+    if (inpCoins) inpCoins.value = coins;
+    if (inpPct) inpPct.value = pct;
+    if (inpChance) inpChance.value = chance;
+    updateDogBitePreview();
+  };
+
+  window.updateDogBitePreview = function() {
+    const coins = Math.max(0, Math.floor(Number(document.getElementById('adm-dog-bite-penalty')?.value) || 0));
+    const pct = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-pct')?.value) || 0));
+    const chance = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-chance')?.value) || 0));
+    const box = document.getElementById('adm-dog-bite-preview');
+    if (!box) return;
+
+    const sampleWallet = 1000;
+    const totalLoss = coins + Math.floor(sampleWallet * (pct / 100));
+    box.innerHTML = `ตัวอย่าง: โอกาสสุนัขกัด <b>${chance}%</b> | หากผู้ขโมยมีเงิน 1,000 🪙 จะเสียค่าทำขวัญ <b>${totalLoss.toLocaleString()} 🪙</b> (${coins.toLocaleString()} + ${pct}%)`;
+  };
+
+  window.loadAdminStealSettings = function() {
+    if (!isAppsScript) return;
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success && res.steal_penalty) {
+        const cfg = res.steal_penalty;
+        const inpCoins = document.getElementById('adm-dog-bite-penalty');
+        const inpPct = document.getElementById('adm-dog-bite-pct');
+        const inpChance = document.getElementById('adm-dog-bite-chance');
+        if (inpCoins) inpCoins.value = Number(cfg.dogBitePenalty ?? 15);
+        if (inpPct) inpPct.value = Number(cfg.dogBitePercent ?? 0);
+        if (inpChance) inpChance.value = Number(cfg.dogBiteChance ?? 75);
+        updateDogBitePreview();
+      }
+    }).getGameSettings();
+  };
+
+  window.saveAdminStealSettings = function() {
+    if (!isAppsScript) return;
+    const coins = Math.max(0, Math.floor(Number(document.getElementById('adm-dog-bite-penalty')?.value) || 0));
+    const pct = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-pct')?.value) || 0));
+    const chance = Math.min(100, Math.max(0, Number(document.getElementById('adm-dog-bite-chance')?.value) || 0));
+
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success) {
+        SFX.playCoin();
+        showFloatingText(`✅ บันทึกค่าปรับ (${coins.toLocaleString()} 🪙 + ${pct}% | โอกาสกัด ${chance}%) แล้ว!`, '#55efc4');
+      } else {
+        SFX.playError();
+        showFloatingText((res && res.message) || '❌ บันทึกไม่สำเร็จ', '#ff5e57');
+      }
+    }).adminSaveGameSettings(state.token, 'steal_penalty', {
+      dogBitePenalty: coins,
+      dogBitePercent: pct,
+      dogBiteChance: chance
+    });
+  };
+
+  injectAdminStealTab();
+  setInterval(injectAdminStealTab, 1000);
+})();
+    
 
   </script>
 
