@@ -2308,247 +2308,493 @@ function normalizePlotsArray(arr) {
 
     // House 3 Levels + Chimney Smoke
     const houseGroup = new THREE.Group();
-    houseGroup.position.set(1.8, 0.45, -5.6);
+    houseGroup.position.set(1.8, 0.45, -7.1);
     scene.add(houseGroup);
-    let chimneyWorldPos = new THREE.Vector3(2.8, 4.3, -5.6);
+    let chimneyWorldPos = new THREE.Vector3(2.8, 4.3, -7.1);
     const smokeParticles = [];
     let isStinkActive = false;
 
+
+    // =========================================================================
+    // 🏡 3D MODULAR HOUSE SYSTEM (LV.1 - LV.20) — 167 GLB ASSETS (+X FORWARD)
+    // =========================================================================
+    const HOUSE_GLB_BASE = 'https://cdn.jsdelivr.net/gh/sathaporn-creator/farmpk@main/models/barn/';
+    window._houseGlbCache = window._houseGlbCache || {};
+
+    function loadNormalizedHouseGLB(filename, fallbackFilename = null, centerY = false) {
+      const cacheKey = `${filename}::${centerY ? 'c' : 'b'}`;
+      if (window._houseGlbCache[cacheKey]) {
+        return window._houseGlbCache[cacheKey].then(tpl => tpl ? tpl.clone(true) : null);
+      }
+
+      const loader = new THREE.GLTFLoader();
+      window._houseGlbCache[cacheKey] = new Promise((resolve) => {
+        loader.load(
+          HOUSE_GLB_BASE + filename,
+          (gltf) => {
+            const raw = gltf.scene;
+            raw.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(raw);
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+
+            const wrapper = new THREE.Group();
+            raw.position.set(
+              -center.x,
+              centerY ? -center.y : -box.min.y,
+              -center.z
+            );
+            wrapper.add(raw);
+            resolve(wrapper);
+          },
+          undefined,
+          () => {
+            if (fallbackFilename && fallbackFilename !== filename) {
+              loadNormalizedHouseGLB(fallbackFilename, null, centerY).then(resolve);
+            } else {
+              resolve(null);
+            }
+          }
+        );
+      });
+
+      return window._houseGlbCache[cacheKey].then(tpl => tpl ? tpl.clone(true) : null);
+    }
+
     function buildHouseModel(level, prestigeTier = 0) {
+      const buildId = (houseGroup.userData.buildId || 0) + 1;
+      houseGroup.userData.buildId = buildId;
+
       while (houseGroup.children.length > 0) houseGroup.remove(houseGroup.children[0]);
       houseGroup.userData.animParts = [];
 
       const lv = Math.min(MAX_HOUSE_LEVEL, Math.max(1, Number(level) || 1));
       const mkMat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, ...opts });
-      const addBox = (w, h, d, mat, x, y, z) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y, z);
-        m.castShadow = true; m.receiveShadow = true;
-        houseGroup.add(m);
-        return m;
-      };
-      const addCyl = (rt, rb, h, seg, mat, x, y, z) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-        m.position.set(x, y, z);
-        m.castShadow = true;
-        houseGroup.add(m);
-        return m;
-      };
-      const addCone = (r, h, seg, mat, x, y, z, ry = 0) => {
-        const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat);
-        m.position.set(x, y, z);
-        m.rotation.y = ry;
-        m.castShadow = true;
-        houseGroup.add(m);
-        return m;
-      };
-
-      // สีวัสดุตามยุคสถาปัตยกรรม (5 ยุค)
-      let wallHex = 0xfff5e4;
-      let roofHex = 0xe74c3c;
-      if (lv >= 4 && lv <= 7) { wallHex = 0xffeaa7; roofHex = 0xe67e22; }
-      else if (lv === 8) { wallHex = 0xfef9e7; roofHex = 0x2980b9; }
-      else if (lv >= 9 && lv <= 12) { wallHex = 0xfdfefe; roofHex = 0x6c5ce7; }
-      else if (lv >= 13 && lv <= 16) { wallHex = 0xdfe6e9; roofHex = 0x00b894; }
-      else if (lv >= 17) { wallHex = 0xffffff; roofHex = 0xf1c40f; }
-
-      const wallMat = mkMat(wallHex);
-      const woodMat = mkMat(0x8d5524);
-      const roofMat = mkMat(roofHex, lv >= 17 ? { metalness: 0.55, roughness: 0.25, emissive: 0xf39c12, emissiveIntensity: 0.2 } : {});
-      const winMat = mkMat(0x74b9ff, { emissive: 0x2d6a9f, emissiveIntensity: 0.3 });
       const stoneMat = mkMat(lv >= 17 ? 0xf5f6fa : 0x95a5a6);
 
-      // ฐานยกพื้นสำหรับปราสาทและพระราชวัง (Lv.13+)
-      const baseH = lv >= 17 ? 0.65 : (lv >= 13 ? 0.42 : 0);
+      const specs = [];
+      const queuePart = (file, x, y, z, opts = {}) => {
+        specs.push({
+          file,
+          fallback: opts.fallback || null,
+          centerY: Boolean(opts.centerY),
+          x, y, z,
+          rx: opts.rx || 0,
+          ry: opts.ry || 0,
+          rz: opts.rz || 0,
+          sx: opts.sx ?? opts.scale ?? 1.28,
+          sy: opts.sy ?? opts.scale ?? 1.28,
+          sz: opts.sz ?? opts.scale ?? 1.28,
+          target: opts.target || null,
+          spinLocalX: Boolean(opts.spinLocalX),
+          spinLocalZ: Boolean(opts.spinLocalZ)
 
-      // ขนาดอาคารหลักตามช่วงเลเวล (อิงสัดส่วนเดิมของเกาะ)
-      const w = lv <= 4 ? (3.0 + (lv - 1) * 0.32) : (lv <= 8 ? 4.1 : (lv <= 12 ? 4.5 : (lv <= 16 ? 4.8 : 5.0)));
-      const h1 = lv <= 4 ? (2.1 + (lv - 1) * 0.12) : 2.35;
-      const dLen = lv <= 4 ? (2.5 + (lv - 1) * 0.16) : (lv <= 8 ? 3.0 : (lv <= 12 ? 3.2 : 3.4));
+        });
+      };
 
+      // ทิศมาตรฐานของชุดโมเดลนี้ (ค่าเริ่มต้นหัน +X):
+      const ROT_FRONT = -Math.PI / 2;
+      const ROT_BACK  =  Math.PI / 2;
+      const ROT_RIGHT =  0;
+      const ROT_LEFT  =  Math.PI;
+
+      // ขนาดผังอาคาร: Lv.1-4 (2x2), Lv.5-20 (3x2)
+      const cols = lv <= 4 ? 2 : 3;
+      const rows = 2;
+      const S = lv <= 4 ? 1.26 : (lv <= 9 ? 1.30 : (lv <= 14 ? 1.34 : 1.38));
+      const halfW = (cols * S) / 2;
+      const halfD = (rows * S) / 2;
+      const wallH = S * 0.98;
+
+      // ฐานหินยกพื้นคฤหาสน์ (Lv.13+)
+      const baseH = lv >= 17 ? 0.36 : (lv >= 13 ? 0.22 : 0);
       if (baseH > 0) {
-        addBox(w + 1.5, baseH, dLen + 1.3, stoneMat, 0, baseH / 2, 0);
+        const baseMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(cols * S + 0.85, baseH, rows * S + 0.85),
+          stoneMat
+        );
+        baseMesh.position.set(0, baseH / 2, 0);
+        baseMesh.castShadow = true;
+        baseMesh.receiveShadow = true;
+        baseMesh.userData.paintTarget = 'house_trim';
+        houseGroup.add(baseMesh);
       }
 
-      // ตัวอาคารชั้น 1 + ประตู + หน้าต่างขวา
-      addBox(w, h1, dLen, wallMat, 0, baseH + h1 / 2, 0);
-      addBox(0.75, 1.25, 0.14, woodMat, 0, baseH + 0.62, dLen / 2 + 0.02);
-      addBox(0.65, 0.65, 0.14, winMat, w * 0.3, baseH + h1 * 0.58, dLen / 2 + 0.02);
+      // เลือกชุดผนังตามยุค (Lv.1-9 บ้านไม้โทนน้ำตาล / Lv.10-20 คฤหาสน์ปูนขาว)
+      const isStoneEra = lv >= 10;
+      const doorFile   = isStoneEra ? 'wall-door.glb' : 'wall-wood-door.glb';
+      const wallFile   = isStoneEra ? 'wall.glb' : 'wall-wood.glb';
+      const winSmall   = isStoneEra ? 'wall-window-shutters.glb' : 'wall-wood-window-shutters.glb';
+      const winFancy   = isStoneEra ? 'wall-window-stone.glb' : 'wall-wood-window-shutters.glb';
+      const detailWall = isStoneEra ? 'wall-detail-diagonal.glb' : 'wall-wood-detail-cross.glb';
 
-      // Lv.2+: รั้วไม้และพุ่มดอกไม้หน้าบ้าน
-      if (lv >= 2) {
-        addBox(1.1, 0.35, 0.08, mkMat(0xd7ccc8), -1.25, baseH + 0.18, dLen / 2 + 0.65);
-        addBox(1.1, 0.35, 0.08, mkMat(0xd7ccc8), 1.25, baseH + 0.18, dLen / 2 + 0.65);
-        [-1.45, -1.05, 1.05, 1.45].forEach((fx, idx) => {
-          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), mkMat(idx % 2 === 0 ? 0xff7675 : 0xffeaa7));
-          fl.position.set(fx, baseH + 0.42, dLen / 2 + 0.65);
-          houseGroup.add(fl);
+      // 1. ผนังชั้น 1 (หน้า + หลัง)
+      const doorCol = cols === 2 ? 0 : 1;
+      for (let c = 0; c < cols; c++) {
+        const cx = -halfW + S * (c + 0.5);
+        let frontFile = wallFile;
+        if (c === doorCol) frontFile = doorFile;
+        else if (lv >= 5) frontFile = winFancy;
+        else if (lv >= 2) frontFile = winSmall;
+
+        queuePart(frontFile, cx, baseH, halfD, { ry: ROT_FRONT, scale: S, target: 'house_wall', fallback: wallFile });
+        queuePart(lv >= 6 ? winSmall : wallFile, cx, baseH, -halfD, { ry: ROT_BACK, scale: S, target: 'house_wall', fallback: wallFile });
+      }
+      // ผนังชั้น 1 (ซ้าย + ขวา)
+      for (let r = 0; r < rows; r++) {
+        const rz = -halfD + S * (r + 0.5);
+        const sideFile = lv >= 4 ? winSmall : (lv >= 3 ? detailWall : wallFile);
+        queuePart(sideFile, -halfW, baseH, rz, { ry: ROT_LEFT, scale: S, target: 'house_wall', fallback: wallFile });
+        queuePart(sideFile, halfW, baseH, rz, { ry: ROT_RIGHT, scale: S, target: 'house_wall', fallback: wallFile });
+      }
+
+      // 2. ชานไม้หน้าประตู (Lv.5-12) / บันไดหินขึ้นฐานคฤหาสน์ (Lv.13+) + กันสาด (Lv.5-6)
+      const doorX = -halfW + S * (doorCol + 0.5);
+      if (lv >= 5 && lv < 13) {
+        queuePart('planks.glb', doorX, 0.01, halfD + S * 0.28, { ry: ROT_FRONT, sx: S * 0.55, sy: S * 0.4, sz: S * 0.85, target: 'house_trim' });
+      } else if (lv >= 13) {
+        queuePart('stairs-stone.glb', doorX, 0, halfD + S * 0.36, { ry: ROT_FRONT, sx: S * 0.65, sy: baseH * 1.4, sz: S * 0.85, target: 'house_trim' });
+      }
+      if (lv >= 5 && lv < 7) {
+        queuePart('overhang.glb', doorX, baseH + wallH * 0.82, halfD + S * 0.22, { ry: ROT_FRONT, scale: S * 0.82, target: 'house_roof' });
+      }
+
+     // 3. พื้นภายในบ้าน + ชั้น 2 แบบผนังทึบ (Lv.6+)
+      const floorMat = mkMat(isStoneEra ? 0xdcdde1 : 0x6e472b);
+      const floor1 = new THREE.Mesh(
+        new THREE.BoxGeometry(cols * S - 0.18, 0.08, rows * S - 0.18),
+        floorMat
+      );
+      floor1.position.set(0, baseH + 0.04, 0);
+      floor1.receiveShadow = true;
+      houseGroup.add(floor1);
+
+      let roofY = baseH + wallH;
+      if (lv >= 6) {
+        const f2Y = baseH + wallH;
+        const floor2 = new THREE.Mesh(
+          new THREE.BoxGeometry(cols * S - 0.18, 0.14, rows * S - 0.18),
+          floorMat
+        );
+        floor2.position.set(0, f2Y, 0);
+        floor2.castShadow = true;
+        floor2.receiveShadow = true;
+        houseGroup.add(floor2);
+
+        const f2Win = isStoneEra ? 'wall-window-glass.glb' : 'wall-wood-window-glass.glb';
+        for (let c = 0; c < cols; c++) {
+          const cx = -halfW + S * (c + 0.5);
+          const f2Front = isStoneEra ? f2Win : (c === doorCol ? f2Win : detailWall);
+          queuePart(f2Front, cx, f2Y, halfD, { ry: ROT_FRONT, scale: S, target: 'house_wall', fallback: wallFile });
+          queuePart(wallFile, cx, f2Y, -halfD, { ry: ROT_BACK, scale: S, target: 'house_wall' });
+        }
+        for (let r = 0; r < rows; r++) {
+          const rz = -halfD + S * (r + 0.5);
+          queuePart(lv >= 10 ? winFancy : winSmall, -halfW, f2Y, rz, { ry: ROT_LEFT, scale: S, target: 'house_wall', fallback: wallFile });
+          queuePart(lv >= 10 ? winFancy : winSmall, halfW, f2Y, rz, { ry: ROT_RIGHT, scale: S, target: 'house_wall', fallback: wallFile });
+        }
+        roofY += wallH;
+      }
+
+      // 4. เสาหินประดับมุมคฤหาสน์ (Lv.12+)
+      if (lv >= 12) {
+        const pillarHScale = lv >= 6 ? S * 1.95 : S;
+        [[-halfW, halfD], [halfW, halfD], [-halfW, -halfD], [halfW, -halfD]].forEach(([px, pz]) => {
+          queuePart('pillar-stone.glb', px, baseH, pz, { sx: S * 0.9, sy: pillarHScale, sz: S * 0.9, target: 'house_trim' });
         });
       }
 
-      // Lv.3+: ระเบียงหน้าบ้าน + หน้าต่างซ้ายสมมาตร
-      if (lv >= 3) {
-        addBox(w + 0.35, 0.16, 0.65, woodMat, 0, baseH + 0.08, dLen / 2 + 0.3);
-        addBox(0.65, 0.65, 0.14, winMat, -w * 0.3, baseH + h1 * 0.58, dLen / 2 + 0.02);
-      }
+      // 5. หลังคาแบบโมดูลาร์ประกบมุมและสันหลังคาสนิททุกชิ้น (Lv.1-10 หลังคาปกติ / Lv.11+ หลังคาทรงสูง)
+      const rCorner = lv >= 11 ? 'roof-high-corner.glb' : 'roof-corner.glb';
+      const rEdge   = lv >= 11 ? 'roof-high.glb' : 'roof.glb';
+      const rWin    = lv >= 11 ? 'roof-high-window.glb' : 'roof-window.glb';
+      const rFlat   = lv >= 11 ? 'roof-high-flat.glb' : 'roof-flat.glb';
 
-      // Lv.5+: ต่อเติมชั้น 2
-      let topY = baseH + h1;
-      if (lv >= 5) {
-        const w2 = w * 0.84;
-        const h2 = 1.65;
-        const d2 = dLen * 0.84;
-        addBox(w2, h2, d2, wallMat, 0, topY + h2 / 2, -0.05);
-        addBox(0.58, 0.58, 0.14, winMat, -w2 * 0.28, topY + h2 * 0.52, d2 / 2 - 0.03);
-        addBox(0.58, 0.58, 0.14, winMat, w2 * 0.28, topY + h2 * 0.52, d2 / 2 - 0.03);
-        topY += h2;
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+          const cx = -halfW + S * (c + 0.5);
+          const rz = -halfD + S * (r + 0.5);
+          const isLeft  = (c === 0);
+          const isRight = (c === cols - 1);
+          const isBack  = (r === 0);
+          const isFront = (r === rows - 1);
 
-        // Lv.6+: ระเบียงชมวิวชั้น 2
-        if (lv >= 6) {
-          addBox(w2 + 0.2, 0.14, 0.55, stoneMat, 0, baseH + h1 + 0.07, d2 / 2 + 0.2);
-          addBox(w2 + 0.2, 0.32, 0.08, stoneMat, 0, baseH + h1 + 0.28, d2 / 2 + 0.44);
+          let file = rFlat;
+          let ry = 0;
+
+          if (isFront && isLeft)       { file = rCorner; ry = 0; }
+          else if (isFront && isRight) { file = rCorner; ry = Math.PI / 2; }
+          else if (isBack && isRight)  { file = rCorner; ry = Math.PI; }
+          else if (isBack && isLeft)   { file = rCorner; ry = -Math.PI / 2; }
+          else if (isFront)            { file = lv >= 6 ? rWin : rEdge; ry = Math.PI / 2; }
+          else if (isBack)             { file = rEdge; ry = -Math.PI / 2; }
+          else if (isRight)            { file = rEdge; ry = Math.PI; }
+          else if (isLeft)             { file = rEdge; ry = 0; }
+
+          queuePart(file, cx, roofY, rz, { ry, scale: S, target: 'house_roof', fallback: rEdge });
         }
       }
 
-      // หลังคาหลัก (Lv.1-16 ทรงปิรามิด / Lv.17-20 โดมทองคำพระราชวัง)
-      const roofW = lv >= 5 ? w * 0.84 : w;
-      const roofH = lv >= 5 ? 1.85 : h1 * 0.85;
-      if (lv < 17) {
-        addCone(roofW * 0.82, roofH, 4, roofMat, 0, topY + roofH * 0.48, lv >= 5 ? -0.05 : 0, Math.PI / 4);
-      } else {
-        const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(roofW * 0.52, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-          roofMat
+      // 6. ปล่องไฟ + อัปเดตตำแหน่งควันไฟ (ปรับระดับติดหลังคาพอดี)
+      const chimX = halfW - S * 0.42;
+      const chimZ = -halfD * 0.32;
+      let chimTopY = roofY + S * 0.36;
+
+      if (lv >= 3 && lv < 8) {
+        queuePart('chimney.glb', chimX, roofY + S * 0.08, chimZ, { ry: ROT_FRONT, scale: S * 0.88, target: 'house_trim' });
+        chimTopY = roofY + S * 0.65;
+      } else if (lv >= 8) {
+        const baseOffset = lv >= 11 ? 0.18 : 0.06;
+        const topOffset  = lv >= 11 ? 0.72 : 0.58;
+        queuePart('chimney-base.glb', chimX, roofY + S * baseOffset, chimZ, { ry: ROT_FRONT, scale: S * 0.92, target: 'house_trim', fallback: 'chimney.glb' });
+        queuePart('chimney-top.glb', chimX, roofY + S * topOffset, chimZ, { ry: ROT_FRONT, scale: S * 0.92, target: 'house_trim', fallback: 'chimney.glb' });
+        chimTopY = roofY + S * (lv >= 11 ? 1.02 : 0.86);
+      }
+
+      if (typeof chimneyWorldPos !== 'undefined') {
+        chimneyWorldPos.set(
+          houseGroup.position.x + chimX,
+          houseGroup.position.y + chimTopY,
+          houseGroup.position.z + chimZ
         );
-        dome.position.set(0, topY, -0.05);
-        dome.castShadow = true;
-        houseGroup.add(dome);
       }
 
-      // Lv.7+: โรงเก็บเครื่องมือฝั่งขวา (อัปเกรดเป็นเรือนกระจกเพาะชำเรืองแสงที่ Lv.14+)
-      if (lv >= 7) {
-        const isGreenhouse = lv >= 14;
-        const sideMat = isGreenhouse
-          ? mkMat(0x55efc4, { transparent: true, opacity: 0.72, emissive: 0x00b894, emissiveIntensity: 0.35 })
-          : mkMat(0xd7ccc8);
-        const sideRoofMat = isGreenhouse ? mkMat(0x00b894) : roofMat;
-        addBox(1.25, 1.45, 1.75, sideMat, w / 2 + 0.62, baseH + 0.725, 0);
-        addCone(1.15, 0.9, 4, sideRoofMat, w / 2 + 0.62, baseH + 1.88, 0, Math.PI / 4);
+      // 7. เสาโคมไฟหน้าประตูรั้ว (วางบนพื้นหญ้า y = 0)
+      const fenceZ = halfD + 0.84;
+      if (lv >= 4) {
+        queuePart('lantern.glb', doorX + 0.62, 0, fenceZ + 0.12, { ry: ROT_FRONT, scale: 0.9, target: 'house_trim' });
+        if (lv >= 8) {
+          queuePart('lantern.glb', doorX - 0.62, 0, fenceZ + 0.12, { ry: ROT_FRONT, scale: 0.9, target: 'house_trim' });
+        }
       }
 
-      // Lv.8+: โคมไฟเรืองแสงหน้าประตู
-      if (lv >= 8) {
-        [-0.58, 0.58].forEach(lx => {
-          const lamp = new THREE.Mesh(
-            new THREE.SphereGeometry(0.14, 8, 8),
-            mkMat(0xffeaa7, { emissive: 0xfdcb6e, emissiveIntensity: 0.95 })
+      // 8. รถเข็น & ซุ้มร้านค้าข้างบ้าน (วางบนพื้นหญ้า y = 0)
+      if (lv >= 3 && lv < 16) {
+        const cartFile = lv >= 5 ? 'cart-high.glb' : 'cart.glb';
+        queuePart(cartFile, halfW + 0.78, 0, 0.35, { ry: ROT_FRONT - 0.45, scale: S * 0.76, target: 'house_trim', fallback: 'cart.glb' });
+      }
+      if (lv >= 8 && lv < 18) {
+        const stallFile = lv >= 12 ? 'stall-green.glb' : 'stall-red.glb';
+        queuePart(stallFile, -halfW - 0.85, 0, 0.35, { ry: ROT_FRONT + 0.4, scale: S * 0.78, target: 'house_trim' });
+      }
+
+      // 9. รั้วและพุ่มดอกไม้หน้าบ้าน (วางบนพื้นหญ้า y = 0)
+      if (lv >= 2) {
+        const fenceMid  = lv >= 9 ? 'hedge.glb' : 'fence.glb';
+        const fenceGate = lv >= 9 ? 'hedge-gate.glb' : 'fence-gate.glb';
+        const offsets = cols === 2 ? [-1.05, 0, 1.05] : [-1.64, -0.82, 0, 0.82, 1.64];
+
+        offsets.forEach((fx) => {
+          const isGate = (Math.abs(fx - doorX) < 0.25);
+          queuePart(isGate ? fenceGate : fenceMid, fx, 0, fenceZ, {
+            ry: ROT_FRONT, scale: 0.86, target: 'house_trim', fallback: 'fence.glb'
+          });
+        });
+
+        [-1.35, -0.82, 0.82, 1.35].forEach((bx, idx) => {
+          const bush = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 8, 8),
+            mkMat(idx % 2 === 0 ? 0xff7675 : 0xffeaa7)
           );
-          lamp.position.set(lx, baseH + 1.25, dLen / 2 + 0.12);
-          houseGroup.add(lamp);
+          bush.position.set(bx, 0.22, fenceZ + 0.22);
+          bush.castShadow = true;
+          houseGroup.add(bush);
         });
       }
 
-      // Lv.10+: หอคอยฝั่งซ้าย / Lv.12+: หอคอยฝั่งขวาสมมาตร
-      const towerH = lv >= 13 ? 4.3 : 3.7;
-      if (lv >= 10) {
-        addCyl(0.75, 0.85, towerH, 8, wallMat, -w / 2 - 0.55, baseH + towerH / 2, -0.2);
-        addCone(1.05, 1.45, 8, roofMat, -w / 2 - 0.55, baseH + towerH + 0.7, -0.2);
+      // 10. ก้อนหิน & ต้นไม้ประดับมุมหลังบ้าน (วางติดพื้นหญ้า y = 0)
+      if (lv <= 8) {
+        queuePart('rock-small.glb', -halfW - 0.55, 0, halfD + 0.35, { scale: 0.88 });
       }
-      if (lv >= 12) {
-        addCyl(0.75, 0.85, towerH, 8, wallMat, w / 2 + 0.55, baseH + towerH / 2, -0.2);
-        addCone(1.05, 1.45, 8, roofMat, w / 2 + 0.55, baseH + towerH + 0.7, -0.2);
-      }
-
-      // Lv.11+: บ่อน้ำพุหน้าบ้าน
-      if (lv >= 11) {
-        addCyl(0.68, 0.75, 0.25, 14, stoneMat, 0, baseH + 0.125, dLen / 2 + 1.15);
-        addCyl(0.55, 0.55, 0.28, 14, winMat, 0, baseH + 0.14, dLen / 2 + 1.15);
+      if (lv >= 4) {
+        const treeFile = lv >= 14 ? 'tree-high-round.glb' : (lv >= 9 ? 'tree-high.glb' : 'tree.glb');
+        queuePart(treeFile, -halfW - 1.1, 0, -halfD - 0.35, { scale: lv >= 14 ? 1.15 : 1.0 });
+        if (lv >= 14) {
+          queuePart('tree-high-round.glb', halfW + 1.1, 0, -halfD - 0.35, { scale: 1.15 });
+        }
       }
 
-      // Lv.15+: ธงชัยบนยอดหอคอย
+      // 11. บ่อน้ำพุกลมหน้าลานคฤหาสน์ (Lv.13+) — วางบนพื้นหญ้า y = 0
+      if (lv >= 13) {
+        queuePart('fountain-round-detail.glb', 0, 0, halfD + 1.48, {
+          scale: 0.78,
+          target: 'house_trim',
+          fallback: 'fountain-round.glb'
+        });
+      }
+
+      // 12. ธงเกียรติยศหน้าคฤหาสน์ (ติดผนังตัวบ้านบนฐาน baseH)
       if (lv >= 15) {
-        addCyl(0.04, 0.04, 0.9, 6, mkMat(0xf1c40f), -w / 2 - 0.55, baseH + towerH + 1.65, -0.2);
-        addBox(0.55, 0.3, 0.05, mkMat(0xff7675), -w / 2 - 0.28, baseH + towerH + 1.9, -0.2);
+        queuePart('banner-red.glb', -halfW + 0.32, baseH + wallH * 0.38, halfD + 0.12, { ry: ROT_FRONT, scale: S * 0.85 });
       }
-
-      // Lv.16+: ยอดแหลมสีเงินกลางปราสาท
-      if (lv >= 16) {
-        addCone(0.28, 1.0, 8, mkMat(0xecf0f1, { metalness: 0.75, roughness: 0.2 }), 0, topY + (lv >= 17 ? 2.15 : 1.95), -0.05);
-      }
-
-      // Lv.18+: เสาคริสตัลเวทมนตร์ล้อมรอบพระราชวัง
       if (lv >= 18) {
-        [[-2.8, 1.9], [2.8, 1.9], [-2.8, -1.9], [2.8, -1.9]].forEach(([px, pz]) => {
-          addCyl(0.16, 0.2, 2.3, 8, wallMat, px, baseH + 1.15, pz);
-          const gem = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.26, 0),
-            mkMat(0x00cec9, { emissive: 0x81ecec, emissiveIntensity: 0.85 })
+        queuePart('banner-green.glb', halfW - 0.32, baseH + wallH * 0.38, halfD + 0.12, { ry: ROT_FRONT, scale: S * 0.85 });
+      }
+
+      // 13. หอกังหันลม (Lv.16+) และโรงกังหันน้ำ (Lv.18+) — ตั้งฐานติดพื้นหญ้า y = 0
+      if (lv >= 16) {
+        const wS  = 0.84;
+        const wmX = halfW + 1.05;
+        const wmZ = -0.45;
+        const wmRoofY = wS * 0.96 * 2;
+
+        queuePart('wall.glb', wmX, 0, wmZ, { ry: ROT_FRONT, scale: wS, target: 'house_wall' });
+        queuePart('wall-window-stone.glb', wmX, wS * 0.96, wmZ, { ry: ROT_FRONT, scale: wS, target: 'house_wall' });
+
+        const wmRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(wS * 0.74, wS * 0.78, 4),
+          mkMat(0xd63031)
+        );
+        wmRoof.position.set(wmX, wmRoofY + (wS * 0.78) / 2 - 0.02, wmZ);
+        wmRoof.rotation.y = Math.PI / 4;
+        wmRoof.castShadow = true;
+        wmRoof.userData.paintTarget = 'house_roof';
+        houseGroup.add(wmRoof);
+
+        loadNormalizedHouseGLB('blade.glb', null, false).then((singleBlade) => {
+          if (!singleBlade || houseGroup.userData.buildId !== buildId) return;
+
+          const rotor = new THREE.Group();
+          rotor.position.set(wmX, wS * 1.82, wmZ + wS * 0.62);
+
+          const hub = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.24, 10),
+            mkMat(0x6e472b)
           );
-          gem.position.set(px, baseH + 2.6, pz);
+          hub.rotation.x = Math.PI / 2;
+          hub.castShadow = true;
+          hub.onBeforeRender = () => {
+            rotor.rotation.z -= 0.022;
+          };
+          rotor.add(hub);
+
+          for (let i = 0; i < 4; i++) {
+            const armPivot = new THREE.Group();
+            armPivot.rotation.z = (i * Math.PI) / 2;
+
+            const bladeClone = singleBlade.clone(true);
+            bladeClone.scale.setScalar(0.35);
+            bladeClone.position.set(0, 0.02, 0);
+            bladeClone.rotation.y = Math.PI / 2.4;
+            bladeClone.traverse((c) => {
+              if (c.isMesh) {
+                c.castShadow = true;
+                c.receiveShadow = true;
+                if (c.material) {
+                  c.material = c.material.clone();
+                  if (c.material.map) {
+                    c.material.map.encoding = THREE.sRGBEncoding;
+                    c.material.map.needsUpdate = true;
+                  }
+                }
+                c.userData.paintTarget = 'house_trim';
+              }
+            });
+
+            armPivot.add(bladeClone);
+            rotor.add(armPivot);
+          }
+
+          houseGroup.add(rotor);
+          if (typeof applyHousePaints === 'function') applyHousePaints();
+        });
+      }
+
+      if (lv >= 18) {
+        const wtS = 0.82;
+        const wtX = -halfW - 0.82;
+        const wtZ = -0.35;
+
+        queuePart('wall-wood.glb', wtX, 0, wtZ, { ry: ROT_LEFT, scale: wtS, target: 'house_wall' });
+        queuePart('roof.glb', wtX, wtS * 0.96, wtZ, { ry: ROT_LEFT, scale: wtS, target: 'house_roof' });
+
+        const trough = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.14, 0.95),
+          mkMat(0x00b4d8)
+        );
+        trough.position.set(wtX - 0.48, 0.07, wtZ);
+        trough.receiveShadow = true;
+        houseGroup.add(trough);
+
+        queuePart('wheel.glb', wtX - 0.48, 0.46, wtZ, {
+          ry: ROT_LEFT, scale: 0.82, target: 'house_trim', centerY: true, spinLocalX: true
+        });
+      }
+
+      // 14. เอฟเฟกต์คริสตัลเวทมนตร์ & วงแหวนทองคำระดับสูงสุด (Lv.18 - Lv.20)
+      if (lv >= 18) {
+        [[-halfW - 0.55, halfD + 0.55], [halfW + 0.55, halfD + 0.55], [-halfW - 0.55, -halfD - 0.55], [halfW + 0.55, -halfD - 0.55]].forEach(([px, pz]) => {
+          const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.24, 0),
+            mkMat(0x00cec9, { emissive: 0x81ecec, emissiveIntensity: 0.9 })
+          );
+          gem.position.set(px, baseH + 2.2, pz);
           houseGroup.add(gem);
           houseGroup.userData.animParts.push(gem);
         });
       }
-
-      // Lv.19+: คริสตัลลอยหมุนได้เหนือยอดโดมทอง
       if (lv >= 19) {
         const skyCrystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.48, 0),
+          new THREE.OctahedronGeometry(0.46, 0),
           mkMat(0xffeaa7, { emissive: 0xf1c40f, emissiveIntensity: 0.95 })
         );
-        skyCrystal.position.set(0, topY + 2.95, -0.05);
+        skyCrystal.position.set(0, roofY + S * 1.95, 0);
         houseGroup.add(skyCrystal);
         houseGroup.userData.animParts.push(skyCrystal);
       }
-
-      // Lv.20: วงแหวนแสงสีทองเรืองแสงรอบพระราชวัง
       if (lv >= 20) {
+        const ringR = halfW + 1.45;
+        const auraGroup = new THREE.Group();
+        auraGroup.position.set(0, 0.14, -0.15);
+
         const auraRing = new THREE.Mesh(
-          new THREE.TorusGeometry(3.45, 0.08, 10, 44),
-          mkMat(0xf1c40f, { emissive: 0xf39c12, emissiveIntensity: 1.0 })
+          new THREE.TorusGeometry(ringR, 0.06, 10, 64),
+          mkMat(0xf1c40f, { emissive: 0xf39c12, emissiveIntensity: 0.9 })
         );
         auraRing.rotation.x = Math.PI / 2;
-        auraRing.position.set(0, baseH + 0.25, 0);
-        houseGroup.add(auraRing);
-        houseGroup.userData.animParts.push(auraRing);
+        auraRing.onBeforeRender = () => {
+          auraGroup.rotation.y += 0.015;
+          auraGroup.position.y = 0.14 + Math.sin(performance.now() * 0.003) * 0.04;
+        };
+        auraGroup.add(auraRing);
+
+        // เม็ดพลังแสงสีทอง 8 ดวงโคจรรอบวงแหวน
+        const orbMat = mkMat(0xfff200, { emissive: 0xf1c40f, emissiveIntensity: 1.0 });
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * Math.PI * 2;
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), orbMat);
+          orb.position.set(Math.cos(angle) * ringR, 0.04, Math.sin(angle) * ringR);
+          auraGroup.add(orb);
+        }
+
+        houseGroup.add(auraGroup);
       }
 
-      // ปล่องไฟอิฐ/หิน + อัปเดตตำแหน่งควันไฟให้ตรงตามความสูงบ้าน
-      const chimMat = lv >= 4 ? mkMat(0xc0392b) : stoneMat;
-      const chimY = topY + (lv >= 17 ? 1.3 : 1.0);
-      addBox(0.55, 1.5, 0.55, chimMat, w * 0.3, chimY, -0.4);
-      if (typeof chimneyWorldPos !== 'undefined') {
-        chimneyWorldPos.set(houseGroup.position.x + w * 0.3, houseGroup.position.y + chimY + 0.85, houseGroup.position.z - 0.4);
-      }
-
-      // ติดป้ายจุดทาสีบนตัวบ้าน (หลังคา / ผนัง / ขอบไม้และประตู)
-      houseGroup.children.forEach(child => {
-        if (!child.isMesh || !child.material) return;
-        if (child.material === roofMat) child.userData.paintTarget = 'house_roof';
-        else if (child.material === wallMat) child.userData.paintTarget = 'house_wall';
-        else if (child.material === woodMat || child.material === stoneMat) child.userData.paintTarget = 'house_trim';
-      });
-      if (typeof applyHousePaints === 'function') applyHousePaints();
-
-      // สิ่งปลูกสร้างเกียรติยศโชว์ฐานะ (Prestige Monuments)
+      // 15. อนุสาวรีย์เกียรติยศโชว์ฐานะ (Prestige Monuments)
       const pTier = Number(prestigeTier) || 0;
       if (pTier >= 1) {
-        const goldStatueMat = mkMat(0xf1c40f, { metalness: 0.65, roughness: 0.22, emissive: 0xd35400, emissiveIntensity: 0.25 });
+        const goldStatueMat = mkMat(0xf1c40f, { metalness: 0.25, roughness: 0.35, emissive: 0xd35400, emissiveIntensity: 0.3 });
         const rubyMat = mkMat(0xff4757, { emissive: 0xff6b81, emissiveIntensity: 0.9 });
         [-4.8, 4.8].forEach((sx) => {
-          addBox(1.1, 0.35, 1.1, stoneMat, sx, 0.175, 1.6);
-          addBox(0.85, 0.45, 0.85, goldStatueMat, sx, 0.55, 1.6);
-          // ลำตัวและหัวมังกรทองคำ 3D
-          addCyl(0.24, 0.34, 1.35, 8, goldStatueMat, sx, 1.4, 1.6);
-          addBox(0.46, 0.42, 0.62, goldStatueMat, sx, 2.2, 1.75);
-          addCone(0.12, 0.38, 6, rubyMat, sx - 0.14, 2.52, 1.65);
-          addCone(0.12, 0.38, 6, rubyMat, sx + 0.14, 2.52, 1.65);
+          const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), stoneMat);
+          p1.position.set(sx, 0.175, 1.6); houseGroup.add(p1);
+          const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.85), goldStatueMat);
+          p2.position.set(sx, 0.55, 1.6); houseGroup.add(p2);
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.35, 8), goldStatueMat);
+          body.position.set(sx, 1.4, 1.6); houseGroup.add(body);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.62), goldStatueMat);
+          head.position.set(sx, 2.2, 1.75); houseGroup.add(head);
+          [-0.14, 0.14].forEach(hx => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), rubyMat);
+            horn.position.set(sx + hx, 2.52, 1.65); houseGroup.add(horn);
+          });
         });
       }
       if (pTier >= 2) {
         const arcaneMat = mkMat(0x00cec9, { emissive: 0x0984e3, emissiveIntensity: 0.85 });
         [[-4.8, -1.6], [4.8, -1.6]].forEach(([ox, oz]) => {
-          addCyl(0.32, 0.48, 2.6, 6, stoneMat, ox, 1.3, oz);
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 2.6, 6), stoneMat);
+          col.position.set(ox, 1.3, oz); houseGroup.add(col);
           const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), arcaneMat);
           orb.position.set(ox, 3.1, oz);
           houseGroup.add(orb);
@@ -2556,14 +2802,58 @@ function normalizePlotsArray(arr) {
         });
       }
       if (pTier >= 3) {
-        const crownMat = mkMat(0xffeaa7, { metalness: 0.75, roughness: 0.15, emissive: 0xf1c40f, emissiveIntensity: 1.0 });
+        const crownMat = mkMat(0xffeaa7, { metalness: 0.35, roughness: 0.25, emissive: 0xf1c40f, emissiveIntensity: 1.0 });
         const sunHalo = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.1, 10, 36), crownMat);
-        sunHalo.position.set(0, topY + 3.9, -0.05);
+        sunHalo.position.set(0, roofY + S * 2.5, 0);
         houseGroup.add(sunHalo);
         houseGroup.userData.animParts.push(sunHalo);
       }
 
+      // โหลดและประกอบชิ้นส่วน .glb ทั้งหมดเข้าฉาก
+      Promise.all(
+        specs.map(sp => loadNormalizedHouseGLB(sp.file, sp.fallback, sp.centerY).then(obj => ({ sp, obj })))
+      ).then((results) => {
+        if (houseGroup.userData.buildId !== buildId) return;
+
+        results.forEach(({ sp, obj }) => {
+          if (!obj) return;
+          obj.position.set(sp.x, sp.y, sp.z);
+          obj.rotation.set(sp.rx, sp.ry, sp.rz);
+          obj.scale.set(sp.sx, sp.sy, sp.sz);
+
+          let firstMesh = null;
+          obj.traverse((child) => {
+            if (child.isMesh) {
+              if (!firstMesh) firstMesh = child;
+              child.castShadow = true;
+              child.receiveShadow = true;
+              if (child.material) {
+                child.material = child.material.clone();
+                if (child.material.map) {
+                  child.material.map.encoding = THREE.sRGBEncoding;
+                  child.material.map.needsUpdate = true;
+                }
+              }
+              if (sp.target) {
+                child.userData.paintTarget = sp.target;
+              }
+            }
+          });
+
+          if (sp.spinLocalX && firstMesh) {
+            firstMesh.onBeforeRender = () => {
+              obj.rotateX(0.022);
+            };
+          }
+
+          houseGroup.add(obj);
+        });
+
+        if (typeof applyHousePaints === 'function') applyHousePaints();
+      });
     }
+
+
     buildHouseModel(1);
 
     const smokeGeo = new THREE.DodecahedronGeometry(0.26, 0);
