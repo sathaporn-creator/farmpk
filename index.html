@@ -4480,6 +4480,24 @@ function renderShopDock() {
       const tabsEl = document.getElementById('shop-cat-tabs');
       if (!containerEl) return;
 
+      const isPriceSwapped = Boolean(state.activeEffects && Number(state.activeEffects.prank_07) > Date.now());
+      const getSwappedDisplayPrice = (realPrice, idx = 0) => {
+        if (!isPriceSwapped || typeof realPrice !== 'number' || realPrice <= 0) return realPrice;
+        const allPrices = state.shopItems
+          .filter(x => x && x.active && Number(x.buyPrice) > 0)
+          .map(x => Number(x.buyPrice));
+        if (allPrices.length === 0) return realPrice;
+        const shift = Math.floor(Date.now() / 10000) + idx + 1;
+        const picked = allPrices[(idx + shift) % allPrices.length];
+        return picked === realPrice ? allPrices[(idx + shift + 1) % allPrices.length] : picked;
+      };
+      const swapBannerHtml = isPriceSwapped
+        ? `<div class="item-card" style="border:2px solid #a855f7;background:linear-gradient(135deg,#faf5ff,#f3e8ff);">
+            <div class="item-head"><span>🏷️ ป้ายราคาโดนสลับ!</span><span class="own-tag" style="background:#9333ea;color:#fff;">คำสาป</span></div>
+            <div class="item-desc">เพื่อนยิงปืนสลับป้ายราคาใส่ร้านค้า! ราคาที่เห็นอาจไม่ใช่ราคาจริง</div>
+          </div>`
+        : '';
+
       let cat = state.currentShopCat || 'seed';
       if (cat === 'build') cat = 'shop_build';
       if (cat.startsWith('shop_')) {
@@ -4542,7 +4560,7 @@ function renderShopDock() {
 
       // วาดปุ่มหมวดหมู่ตามโหมดที่เลือก
       if (tabsEl) {
-       const tabList = currentDockMode === 'shop'
+        const tabList = currentDockMode === 'shop'
           ? [
               { id: 'shop_consumables', label: '🛒 อุปกรณ์ & ยา' },
               { id: 'shop_decor', label: '🏡 ตกแต่งสวน' },
@@ -4614,23 +4632,23 @@ function renderShopDock() {
           ];
           const nextPrestige = prestigeList[pTier];
 
-          containerEl.innerHTML = `
+          containerEl.innerHTML = swapBannerHtml + `
             <div class="item-card" onclick="buyPlotUpgrade()">
-              <div class="item-head"><span>🏡 ขยายแปลงผัก</span><span class="price-tag">${plotFull ? 'เต็ม' : getNextPlotUpgradeCost().toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-head"><span>🏡 ขยายแปลงผัก</span><span class="price-tag">${plotFull ? 'เต็ม' : getSwappedDisplayPrice(getNextPlotUpgradeCost(), 0).toLocaleString() + ' 🪙'}</span></div>
               <div class="item-desc">ปลดล็อคแปลงปลูกเพิ่ม +1 ช่อง (${state.unlockedPlots}/${MAX_PLOTS})</div>
             </div>
             <div class="item-card ${lockByLv ? 'locked' : ''}" onclick="buyHouseUpgrade()">
-              <div class="item-head"><span>🏰 ต่อเติมบ้าน (Lv.${curLv}/${MAX_HOUSE_LEVEL})</span><span class="price-tag">${houseMax ? 'สูงสุด' : nextCost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-head"><span>🏰 ต่อเติมบ้าน (Lv.${curLv}/${MAX_HOUSE_LEVEL})</span><span class="price-tag">${houseMax ? 'สูงสุด' : getSwappedDisplayPrice(nextCost, 1).toLocaleString() + ' 🪙'}</span></div>
               <div class="item-desc">${houseMax ? `✨ ระดับสูงสุด: ${curDef.name}` : `ถัดไป: <b>${nextDef.name || 'Lv.' + nextLv}</b> • ${perkText}`}</div>
               <div class="item-foot"><span class="own-tag">ปัจจุบัน: ${curDef.name}</span>${!houseMax && reqPlayerLv > 1 ? `<span class="${lockByLv ? 'lock-lv-tag' : 'own-tag'}">${lockByLv ? '🔒 ต้องตัวละคร Lv.' + reqPlayerLv : '✅ Lv.' + reqPlayerLv + '+'}</span>` : ''}</div>
             </div>
             <div class="item-card" onclick="buySoilUpgrade()">
-              <div class="item-head"><span>🌋 อัปเกรดเกรดดิน (ทีละแปลง)</span><span class="price-tag">${soilAllMax ? 'เต็มทุกแปลง' : soilNextCost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-head"><span>🌋 อัปเกรดเกรดดิน (ทีละแปลง)</span><span class="price-tag">${soilAllMax ? 'เต็มทุกแปลง' : getSwappedDisplayPrice(soilNextCost, 2).toLocaleString() + ' 🪙'}</span></div>
               <div class="item-desc">${soilAllMax ? '✨ แปลงที่ปลดล็อคทั้งหมดเป็นดินทองคำระดับสูงสุดแล้ว!' : `อัปเกรด 1 แปลงเป็น <b>${soilNextName}</b>`}</div>
               <div class="item-foot"><span class="own-tag">ภูเขาไฟ: ${tier1Count} | ทองคำ: ${tier2Count}/${state.unlockedPlots}</span></div>
             </div>
             <div class="item-card" onclick="buyPrestigeMonument()">
-              <div class="item-head"><span>👑 อนุสาวรีย์มหาเศรษฐี (${pTier}/3)</span><span class="price-tag">${!nextPrestige ? 'สูงสุด' : nextPrestige.cost.toLocaleString() + ' 🪙'}</span></div>
+              <div class="item-head"><span>👑 อนุสาวรีย์มหาเศรษฐี (${pTier}/3)</span><span class="price-tag">${!nextPrestige ? 'สูงสุด' : getSwappedDisplayPrice(nextPrestige.cost, 3).toLocaleString() + ' 🪙'}</span></div>
               <div class="item-desc">${!nextPrestige ? '✨ ครอบครองสิ่งปลูกสร้างเกียรติยศครบทุกชิ้นแล้ว!' : `ถัดไป: <b>${nextPrestige.name}</b> • ${nextPrestige.desc}`}</div>
             </div>
           `;
@@ -4639,27 +4657,28 @@ function renderShopDock() {
 
         if (cat === 'shop_pets') {
           const eggItems = state.shopItems.filter(it => it.active && it.category === 'pet_egg');
-          const eggHtml = eggItems.map(it => {
+          const eggHtml = eggItems.map((it, idx) => {
             const unlockedLv = canAffordLevel(it);
             const minLv = Math.max(1, Number(it.minLevel) || 1);
             const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
+            const dispPrice = getSwappedDisplayPrice(it.buyPrice, idx);
             return `
               <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyAndHatchEgg('${it.id}')">
-                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${dispPrice.toLocaleString()} 🪙</span></div>
                 <div class="item-desc">${it.desc}</div>
                 <div class="item-foot"><span class="own-tag">สัตว์เลี้ยง: ${state.pets.length}/12</span>${lvBadge}</div>
               </div>
             `;
           }).join('');
 
-          containerEl.innerHTML = eggHtml + `
+          containerEl.innerHTML = swapBannerHtml + eggHtml + `
             <div class="item-card" style="border:2px solid #38bdf8;background:linear-gradient(135deg,#f0f9ff,#e0f2fe);" onclick="rollPetGacha('normal')">
-              <div class="item-head"><span>🥚 ตู้สุ่มไข่มาตรฐาน</span><span class="price-tag">15,000 🪙</span></div>
+              <div class="item-head"><span>🥚 ตู้สุ่มไข่มาตรฐาน</span><span class="price-tag">${getSwappedDisplayPrice(15000, 10).toLocaleString()} 🪙</span></div>
               <div class="item-desc">ลุ้นรับ 🐔ไก่ 🦆เป็ด 🐇กระต่าย 🐸กบ 🐕หมา 🐝ผึ้ง 🦉นกฮูก (ตัวซ้ำ = +1 Lv & คืนเงิน 30%)</div>
               <div class="item-foot"><span style="font-size:11px;color:#0284c7;font-weight:700;">🎲 คลิกสุ่มไข่ 1 ฟอง</span></div>
             </div>
             <div class="item-card" style="border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#fef3c7);" onclick="rollPetGacha('legendary')">
-              <div class="item-head"><span>🔮 ตู้สุ่มไข่เทพในตำนาน</span><span class="price-tag">120,000 🪙</span></div>
+              <div class="item-head"><span>🔮 ตู้สุ่มไข่เทพในตำนาน</span><span class="price-tag">${getSwappedDisplayPrice(120000, 11).toLocaleString()} 🪙</span></div>
               <div class="item-desc">ลุ้นระดับเทพ <b>🐢เต่ามรกต 🐉มังกร 🔥ฟีนิกซ์ 🦄ยูนิคอร์น 🦊จิ้งจอกเก้าหาง</b>!</div>
               <div class="item-foot"><span style="font-size:11px;color:#b45309;font-weight:700;">✨ การันตี Rare+ (ตัวซ้ำ = +2 Lv!)</span></div>
             </div>
@@ -4669,13 +4688,14 @@ function renderShopDock() {
 
         if (cat === 'shop_defense') {
           const items = state.shopItems.filter(it => it.active && it.category === 'defense');
-          containerEl.innerHTML = items.map(it => {
+          containerEl.innerHTML = swapBannerHtml + items.map((it, idx) => {
             const unlockedLv = canAffordLevel(it);
             const minLv = Math.max(1, Number(it.minLevel) || 1);
             const lvBadge = !unlockedLv ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>` : '';
+            const dispPrice = getSwappedDisplayPrice(it.buyPrice, idx);
             return `
               <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyDefenseItem('${it.id}')">
-                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span></div>
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${dispPrice.toLocaleString()} 🪙</span></div>
                 <div class="item-desc">${it.desc}</div>
                 <div class="item-foot">${lvBadge}<span class="own-tag">คลิกซื้อทันที</span></div>
               </div>
@@ -4687,21 +4707,22 @@ function renderShopDock() {
         // shop_consumables (weed, tool) & shop_prank (prank)
         const targetCategories = cat === 'shop_prank' ? ['prank'] : ['weed', 'tool'];
         const items = state.shopItems.filter(it => it.active && targetCategories.includes(it.category));
-        containerEl.innerHTML = items.map(it => {
+        containerEl.innerHTML = swapBannerHtml + items.map((it, idx) => {
           const ownedQty = state.items[it.id] || 0;
           const unlockedLv = canAffordLevel(it);
           const minLv = Math.max(1, Number(it.minLevel) || 1);
           const alreadyOwnedPerm = it.permanent && ownedQty > 0;
+          const dispPrice = getSwappedDisplayPrice(it.buyPrice, idx);
           const btnLabel = !unlockedLv
             ? `🔒 Lv.${minLv}`
-            : (alreadyOwnedPerm ? '✅ มีแล้ว' : `🛒 ซื้อ (${it.buyPrice.toLocaleString()} 🪙)`);
+            : (alreadyOwnedPerm ? '✅ มีแล้ว' : `🛒 ซื้อ (${dispPrice.toLocaleString()} 🪙)`);
 
           return `
             <div class="item-card ${!unlockedLv ? 'locked' : ''}" onclick="buyItemToBag('${it.id}')">
               <div class="item-head"><span>${it.icon} ${it.name}</span><span class="own-tag">${ownedQty > 0 ? 'ในกระเป๋า: ' + ownedQty : ''}</span></div>
               <div class="item-desc">${it.desc}</div>
               <div class="item-foot">
-                <span class="price-tag">${it.buyPrice.toLocaleString()} 🪙</span>
+                <span class="price-tag">${dispPrice.toLocaleString()} 🪙</span>
                 <button class="btn btn-sell" style="padding:3px 9px; font-size:11px; ${alreadyOwnedPerm ? 'opacity:0.6;' : ''}" onclick="event.stopPropagation(); buyItemToBag('${it.id}')">${btnLabel}</button>
               </div>
             </div>
@@ -4818,12 +4839,13 @@ function renderShopDock() {
 
       if (cat === 'seed' || cat === 'fertilizer') {
         const items = state.shopItems.filter(it => (it.active || (state.items[it.id] || 0) > 0) && it.category === cat);
-        containerEl.innerHTML = items.map(it => {
+        containerEl.innerHTML = items.map((it, idx) => {
           const isSelected = state.activeAction.itemId === it.id;
           const ownedQty = Number(state.items[it.id]) || 0;
           const unlockedLv = canAffordLevel(it);
           const isLocked = !unlockedLv && ownedQty <= 0;
           const minLv = Math.max(1, Number(it.minLevel) || 1);
+          const dispPrice = getSwappedDisplayPrice(it.buyPrice, idx);
           const lvBadge = isLocked
             ? `<span class="lock-lv-tag">🔒 Lv.${minLv}</span>`
             : (minLv > 1 ? `<span class="own-tag">Lv.${minLv}+</span>` : '');
@@ -4831,14 +4853,14 @@ function renderShopDock() {
           if (cat === 'seed') {
             return `
               <div class="item-card ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}" onclick="selectSeedItem('${it.id}')">
-                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${ownedQty > 0 ? 'ฟรี (' + ownedQty + ')' : it.buyPrice + ' 🪙'}</span></div>
+                <div class="item-head"><span>${it.icon} ${it.name}</span><span class="price-tag">${ownedQty > 0 ? 'ฟรี (' + ownedQty + ')' : dispPrice + ' 🪙'}</span></div>
                 <div class="item-desc">⏱️ ${it.growSec}วิ | 💰 ขาย ${it.sellPrice} ${lvBadge}</div>
               </div>
             `;
           }
           const rightTopTag = ownedQty > 0
             ? `<span class="own-tag" style="background:#dcfce7;color:#15803d;font-weight:700;">🎒 มี ${ownedQty} ถุง</span>`
-            : `<span class="price-tag">${it.buyPrice} 🪙</span>`;
+            : `<span class="price-tag">${dispPrice} 🪙</span>`;
           const actionHint = isSelected
             ? (ownedQty > 0 ? '✅ กำลังถือ (ใช้ฟรี)' : '✅ กำลังถือ')
             : (ownedQty > 0 ? '✨ คลิกใช้ฟรี' : 'คลิกเลือกใช้');
@@ -5411,6 +5433,11 @@ function renderShopDock() {
       const p = state.plots[plotId];
       p.fertilizers = Array.isArray(p.fertilizers) ? p.fertilizers : [];
 
+      if (state.stunUntil && Date.now() < state.stunUntil) {
+        const stunLeft = Math.ceil((state.stunUntil - Date.now()) / 1000);
+        SFX.playError();
+        return showFloatingText(`🪤 ติดกับดักหนู! ขยับตัวไม่ได้อีก ${stunLeft} วินาที`, '#ff5e57', sp.x, sp.y);
+      }
       
       if (p.lockedUntil && Date.now() < p.lockedUntil) {
        const remainSec = Math.ceil((p.lockedUntil - Date.now()) / 1000);
@@ -5525,10 +5552,11 @@ function renderShopDock() {
           syncPlotsVisual();
           scheduleAutoSave();
           showFloatingText(`${pay.costText}🧪 ฟื้นฟูพืชสำเร็จ!`, '#55efc4', sp.x, sp.y);
-        } else if (it.effectType === 'compost') {
+        } 
+          else if (it.effectType === 'compost') {
           const pay = consumeOrBuyItem();
           if (!pay.ok) return;
-          p.hardSoil = 0;
+          p.hardSoil = 0;p.soilBad = false;
           if (!p.fertilizers.some(f => f.id === itemId)) {
             p.fertilizers.push({ id: itemId, type: it.effectType, name: it.name, icon: it.icon || '🌱' });
           }
@@ -5615,29 +5643,60 @@ function renderShopDock() {
           showPlotInspector(plotId);
           return showFloatingText('🌿 ต้องกำจัดวัชพืชก่อนเก็บเกี่ยว!', '#ff7675', sp.x, sp.y);
         }
-        const seed = getShopItem(p.crop) || { icon: '🌾', name: 'ผลผลิต', growSec: 5 };
+
+        // เช็กกับดักหนูซ่อนแอบ (prank_14): เก็บผักแล้วติดสตั๊น 5 วิ
+        if (state.activeEffects && Number(state.activeEffects.prank_14) > Date.now()) {
+          delete state.activeEffects.prank_14;
+          state.stunUntil = Date.now() + 5000;
+          SFX.playError();
+          scheduleAutoSave();
+          return showFloatingText('🪤 แง๊บ! เหยียบกับดักหนูที่เพื่อนวางไว้ ติดสตั๊น 5 วินาที!', '#ff5e57', sp.x, sp.y);
+        }
+
+        const seed = getShopItem(p.crop) || { icon: '🌾', name: 'ผลผลิต', growSec: 5, sellPrice: 10 };
         const activePets = getActivePetsList();
+        const isPetSick = state.activeEffects && Number(state.activeEffects.prank_08) > Date.now();
         let qty = p.yieldMult || 1;
-        if (activePets.includes('dog')) qty += 1;
-        if (activePets.includes('dragon')) qty += 1;
-        if (p.bugDamage) qty = Math.max(1, qty - 1);
+        if (!isPetSick) {
+          if (activePets.includes('dog')) qty += 1;
+          if (activePets.includes('dragon')) qty += 1;
+        }
         if (p.stolen) qty = Math.max(1, qty - 1);
+
+        // เช็กฝูงตั๊กแตน (prank_02): ลดผลผลิตลง 20%
+        let locustPenaltyCoin = 0;
+        if (p.bugDamage) {
+          if (qty > 1) {
+            qty = Math.max(1, Math.round(qty * 0.8));
+          } else {
+            locustPenaltyCoin = Math.max(1, Math.round((seed.sellPrice || 10) * 0.2));
+            state.coins = Math.max(0, state.coins - locustPenaltyCoin);
+          }
+        }
 
         const invKey = p.isGold ? `${p.crop}_gold` : p.crop;
         state.inventory[invKey] = (state.inventory[invKey] || 0) + qty;
         const baseXp = Math.max(10, Math.round((seed.growSec || 5) * 2.5));
-        const xpGain = applyHouseXpBonus(baseXp);
+        const xpGain = applyHouseXpBonus(p.bugDamage ? Math.round(baseXp * 0.8) : baseXp);
         const harvestedCropId = p.crop;
         const shouldLock = p.pendingLockPlot;
-          p.crop = null; p.progress = 0; p.ready = false; p.readyAt = 0; p.mulched = false; p.isGold = false; p.fertilizers = [];
-          p.pendingLockPlot = false;
-          p.lockedUntil = shouldLock ? (Date.now() + 10 * 60 * 1000) : 0;
-          p.fertSpeed = 0;
+        const hadBug = p.bugDamage;
+
+        p.crop = null; p.progress = 0; p.ready = false; p.readyAt = 0; p.mulched = false; p.isGold = false; p.fertilizers = [];
+        p.pendingLockPlot = false;
+        p.bugDamage = false;
+        p.soilBad = false;
+        p.lockedUntil = shouldLock ? (Date.now() + 10 * 60 * 1000) : 0;
+        p.fertSpeed = 0;
+
         closePlotInspector();
         addPlayerXP(xpGain);
         if (typeof recordEventProgress === 'function') recordEventProgress('harvest_any', harvestedCropId, qty);
         SFX.playChime();
-        showFloatingText(shouldLock ? `+${qty} ${seed.icon} (+${xpGain} XP) ☣️ พักดิน 10 นาที` : `+${qty} ${seed.icon} (+${xpGain} XP)`, '#55efc4', sp.x, sp.y);
+        let harvestMsg = `+${qty} ${seed.icon} (+${xpGain} XP)`;
+        if (hadBug) harvestMsg += locustPenaltyCoin > 0 ? ` 🦗 ตั๊กแตนกัด (-${locustPenaltyCoin} 🪙)` : ' 🦗 ตั๊กแตนกัด (-20%)';
+        if (shouldLock) harvestMsg += ' ☣️ พักดิน 10 นาที';
+        showFloatingText(harvestMsg, hadBug ? '#ffeaa7' : '#55efc4', sp.x, sp.y);
         syncPlotsVisual();
         updatePlotFertilizerVisuals();
         updateHUD();
@@ -5686,9 +5745,14 @@ function renderShopDock() {
     if (state.robotMode === 'buff') plotMult += 0.5;
     if ((state.items['tool_watercan'] || 0) > 0) plotMult += 0.25;
     if ((state.items['tool_sprinkler'] || 0) > 0) plotMult += 0.4;
-    activePets.forEach(pid => {
-    if (typeof getPetStats === 'function') plotMult += getPetStats(pid).growBonus;
-    });
+    const nowInsp = Date.now();
+    const effInsp = state.activeEffects || {};
+    const isPetSickInsp = Number(effInsp.prank_08) > nowInsp;
+    if (!isPetSickInsp) {
+      activePets.forEach(pid => {
+        if (typeof getPetStats === 'function') plotMult += getPetStats(pid).growBonus;
+      });
+    }
     const pDecor = Number(state.prestigeDecor) || 0;
     if (pDecor === 1) plotMult += 0.15;
     else if (pDecor === 2) plotMult += 0.35;
@@ -5696,6 +5760,9 @@ function renderShopDock() {
     if (p.soilTier === 1) plotMult += 0.35;
     else if (p.soilTier === 2) plotMult += 0.70;
     if (p.hasWeed) plotMult *= 0.6;
+    if (p.soilBad) plotMult *= 0.8;
+    if (Number(effInsp.prank_03) > nowInsp) plotMult *= 0.7;
+    if (Number(effInsp.prank_06) > nowInsp) plotMult *= 0.85;
     if (p.fertSpeed) plotMult += p.fertSpeed;
     plotMult = Math.max(0.1, plotMult);
 
@@ -5712,6 +5779,9 @@ function renderShopDock() {
     if (p.mulched) statusTags.push('<span style="background:#e0f2fe;color:#0284c7;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:600;">🛡️ คลุมดิน</span>');
     if (p.hasWeed) statusTags.push('<span style="background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🌿 มีวัชพืช</span>');
     if (p.bugDamage) statusTags.push('<span style="background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🐛 มีแมลง</span>');
+    if (p.soilBad) statusTags.push('<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🧪 ดินโดนวางยา (-20%)</span>');
+    if (Number(effInsp.prank_03) > nowInsp) statusTags.push('<span style="background:#f3e8ff;color:#6b21a8;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🐌 คำสาปหอยทาก (-30%)</span>');
+    if (Number(effInsp.prank_06) > nowInsp) statusTags.push('<span style="background:#f1f5f9;color:#334155;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">🐦‍⬛ ฝูงอีกาป่วน (-15%)</span>');
     if (p.frozen) statusTags.push('<span style="background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">❄️ โดนแช่แข็ง</span>');
     if (p.pendingLockPlot) statusTags.push('<span style="background:#fae8ff;color:#a21caf;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;">☣️ พักดิน 10 นาทีหลังเก็บเกี่ยว</span>');
         const fertHtml = ferts.length > 0
@@ -6003,6 +6073,16 @@ function renderShopDock() {
             const sg = res.serverGameData;
             state.coins = sg.coins;
             state.shields = sg.shields || state.shields;
+            if (sg.activeEffects && typeof sg.activeEffects === 'object') {
+              const prevEffects = state.activeEffects || {};
+              const nowTs = Date.now();
+              ['prank_04', 'prank_06', 'prank_10', 'prank_11', 'prank_13', 'prank_18'].forEach(pk => {
+                if (Number(sg.activeEffects[pk]) > nowTs && Number(sg.activeEffects[pk]) !== Number(prevEffects[pk])) {
+                  applyPrankToSelf(pk);
+                }
+              });
+              state.activeEffects = sg.activeEffects;
+            }
             if (Array.isArray(sg.plots) && sg.plots.length > 0) state.plots = normalizePlotsArray(sg.plots);
             syncPlotsVisual();
             updateHUD();
@@ -6082,7 +6162,10 @@ function openFriendsModal() {
       showFloatingText('🏠 กลับมาที่ฟาร์มของฉันแล้ว', '#55efc4');
     }
 
-    function usePrankOnFriend(prankId) {
+function usePrankOnFriend(prankId) {
+      if (prankId === 'prank_12') {
+        return showFloatingText('🥷 ผ้าคลุมหัวขโมยเงาทำงานอัตโนมัติเมื่อคลิกขโมยผักเพื่อน!', '#ffeaa7');
+      }
       if (state.isInteractingFriend) return showFloatingText('⏳ กำลังดำเนินการ...', '#ffeaa7');
       const it = getShopItem(prankId);
       if (!it || (state.items[prankId] || 0) <= 0) return;
@@ -6113,8 +6196,13 @@ function openFriendsModal() {
             if (actionType === 'HELP_WEED') { state.stats.helpWeed += 1; addPlayerXP(15); }
           }
 
-          if (res.reflected && res.reflectedPrankId) {
-            applyPrankToSelf(res.reflectedPrankId);
+          if (res.reflected) {
+            if (res.myServerData) {
+              const mySg = res.myServerData;
+              if (Array.isArray(mySg.plots) && mySg.plots.length > 0) state.plots = normalizePlotsArray(mySg.plots);
+              if (mySg.activeEffects) state.activeEffects = mySg.activeEffects;
+            }
+            if (res.reflectedPrankId) applyPrankToSelf(res.reflectedPrankId);
           }
 
           if (res.friendData) {
@@ -6138,19 +6226,23 @@ function openFriendsModal() {
     function applyPrankToSelf(prankId) {
       if (prankId === 'prank_04') {
         state.mudClicksLeft = 5;
+        const mudText = document.getElementById('mud-count-text');
+        if (mudText) mudText.textContent = 'คลิกหน้าจอรัวๆ เพื่อเช็ดโคลนออก (เหลือ 5 ครั้ง)';
         document.getElementById('mud-overlay').classList.remove('hidden');
+      } else if (prankId === 'prank_06') {
+        showFloatingText('🐦‍⬛ ฝูงอีกาบินลงมาป่วนแปลงผัก นาน 45 วิ!', '#ff7675');
       } else if (prankId === 'prank_10') {
         scene.fog = new THREE.FogExp2(0xdfe6e9, 0.048);
-        setTimeout(() => { scene.fog = new THREE.FogExp2(0x9be7ff, 0.011); }, 30000);
+        setTimeout(() => { scene.fog = new THREE.FogExp2(0x9be7ff, 0.011); }, 45000);
       } else if (prankId === 'prank_11') {
-        state.robotMode = 'broken'; state.robotTimer = 15;
+        state.robotMode = 'broken';
+        state.robotTimer = 20;
       } else if (prankId === 'prank_13') {
         isStinkActive = true;
-        setTimeout(() => { isStinkActive = false; }, 30000);
+        setTimeout(() => { isStinkActive = false; }, 45000);
       } else if (prankId === 'prank_18') {
         SFX.playRooster();
-      } else if (prankId === 'prank_01') {
-        for (let i = 0; i < state.unlockedPlots; i++) state.plots[i].hasWeed = true;
+        window._cameraShakeUntil = Date.now() + 5000;
       }
       syncPlotsVisual();
     }
@@ -6160,6 +6252,10 @@ function openFriendsModal() {
       SFX.playPop();
       if (state.mudClicksLeft <= 0) {
         document.getElementById('mud-overlay').classList.add('hidden');
+        if (state.activeEffects && state.activeEffects.prank_04) {
+          delete state.activeEffects.prank_04;
+          scheduleAutoSave();
+        }
       } else {
         document.getElementById('mud-count-text').textContent = `คลิกหน้าจอรัวๆ เพื่อเช็ดโคลนออก (เหลือ ${state.mudClicksLeft} ครั้ง)`;
       }
@@ -7331,8 +7427,12 @@ function ensureAll17CropsInShop(targetList) {
         else rBadge.style.display = 'none';
       }
 
-      // Crop Growth Loop
+// Crop Growth Loop
       if (state.loggedIn && !state.visitingFriend) {
+        const nowLoop = Date.now();
+        const eff = state.activeEffects || {};
+        const isPetSick = Number(eff.prank_08) > nowLoop; // ขนมเสาะท้องสัตว์เลี้ยง 60 วิ
+
         const hBonus = getHouseBonus();
         const activePets = getActivePetsList();
         let mult = 1.0 + hBonus.growBonus; // บ้าน Lv.5+ บวกโตไว +15% ถาวร
@@ -7344,10 +7444,12 @@ function ensureAll17CropsInShop(targetList) {
           if (Math.random() < 0.18) spawnWaterDrop();
         }
 
-        // บัฟเร่งโตตามเลเวลและดาวของสัตว์เลี้ยงที่พาเดิน (สูงสุด 2 ตัว)
-        activePets.forEach(pid => {
-          mult += getPetStats(pid).growBonus;
-        });
+        // บัฟเร่งโตตามเลเวลและดาวของสัตว์เลี้ยงที่พาเดิน (งดทำงานหากติดสถานะปวดท้อง prank_08)
+        if (!isPetSick) {
+          activePets.forEach(pid => {
+            mult += getPetStats(pid).growBonus;
+          });
+        }
 
         // บัฟอนุสาวรีย์มหาเศรษฐี (Prestige Monuments)
         const pDecor = Number(state.prestigeDecor) || 0;
@@ -7355,43 +7457,45 @@ function ensureAll17CropsInShop(targetList) {
         else if (pDecor === 2) mult += 0.35;
         else if (pDecor >= 3) mult += 0.60;
 
-        // สกิลอัตโนมัติในสวนของสัตว์เลี้ยงทั้ง 12 สายพันธุ์
-        if ((activePets.includes('duck') || activePets.includes('dragon')) && Math.random() < dt * 0.16) {
-          spawnWaterDrop();
-        }
-        if (activePets.includes('rabbit') && Math.random() < dt * 0.06 * getPetStats('rabbit').powerMult) {
-          const wp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.hasWeed);
-          if (wp) { wp.hasWeed = false; syncPlotsVisual(); }
-        }
-        if (activePets.includes('frog') && Math.random() < dt * 0.06 * getPetStats('frog').powerMult) {
-          const bp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.bugDamage);
-          if (bp) { bp.bugDamage = false; syncPlotsVisual(); }
-        }
-        if (activePets.includes('turtle') && Math.random() < dt * 0.06 * getPetStats('turtle').powerMult) {
-          const tp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.frozen);
-          if (tp) { tp.frozen = false; syncPlotsVisual(); }
-        }
-        if (activePets.includes('phoenix') && Math.random() < dt * 0.08 * getPetStats('phoenix').powerMult) {
-          const dp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && p.dead);
-          if (dp) {
-            dp.dead = false;
-            dp.bugDamage = false;
-            dp.frozen = false;
-            dp.hasWeed = false;
-            dp.readyAt = Date.now();
-            if (dp.plantedAt) dp.plantedAt = Date.now();
-            syncPlotsVisual();
-            scheduleAutoSave();
-            showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00');
+        // สกิลอัตโนมัติในสวนของสัตว์เลี้ยงทั้ง 12 สายพันธุ์ (งดทำงานหากสัตว์เลี้ยงปวดท้อง)
+        if (!isPetSick) {
+          if ((activePets.includes('duck') || activePets.includes('dragon')) && Math.random() < dt * 0.16) {
+            spawnWaterDrop();
           }
-        }
-        if (activePets.includes('unicorn') && Math.random() < dt * 0.08 * getPetStats('unicorn').powerMult) {
-          const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen));
-          if (up) { up.hasWeed = false; up.bugDamage = false; up.frozen = false; syncPlotsVisual(); }
-        }
-        if ((activePets.includes('bee') || activePets.includes('kitsune')) && Math.random() < dt * 0.025) {
-          const gp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && !p.dead && !p.isGold);
-          if (gp) { gp.isGold = true; syncPlotsVisual(); }
+          if (activePets.includes('rabbit') && Math.random() < dt * 0.06 * getPetStats('rabbit').powerMult) {
+            const wp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.hasWeed);
+            if (wp) { wp.hasWeed = false; syncPlotsVisual(); }
+          }
+          if (activePets.includes('frog') && Math.random() < dt * 0.06 * getPetStats('frog').powerMult) {
+            const bp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.bugDamage);
+            if (bp) { bp.bugDamage = false; syncPlotsVisual(); }
+          }
+          if (activePets.includes('turtle') && Math.random() < dt * 0.06 * getPetStats('turtle').powerMult) {
+            const tp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.frozen);
+            if (tp) { tp.frozen = false; syncPlotsVisual(); }
+          }
+          if (activePets.includes('phoenix') && Math.random() < dt * 0.08 * getPetStats('phoenix').powerMult) {
+            const dp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && p.dead);
+            if (dp) {
+              dp.dead = false;
+              dp.bugDamage = false;
+              dp.frozen = false;
+              dp.hasWeed = false;
+              dp.readyAt = Date.now();
+              if (dp.plantedAt) dp.plantedAt = Date.now();
+              syncPlotsVisual();
+              scheduleAutoSave();
+              showFloatingText('🔥 ฟีนิกซ์ชุบชีวิตพืชให้ฟื้นคืนชีพ!', '#ff6b00');
+            }
+          }
+          if (activePets.includes('unicorn') && Math.random() < dt * 0.08 * getPetStats('unicorn').powerMult) {
+            const up = state.plots.find((p, idx) => idx < state.unlockedPlots && (p.hasWeed || p.bugDamage || p.frozen));
+            if (up) { up.hasWeed = false; up.bugDamage = false; up.frozen = false; syncPlotsVisual(); }
+          }
+          if ((activePets.includes('bee') || activePets.includes('kitsune')) && Math.random() < dt * 0.025) {
+            const gp = state.plots.find((p, idx) => idx < state.unlockedPlots && p.crop && !p.dead && !p.isGold);
+            if (gp) { gp.isGold = true; syncPlotsVisual(); }
+          }
         }
 
         // หมุนคริสตัลและวงแหวนแสงพระราชวัง (บ้าน Lv.18-20)
@@ -7406,26 +7510,31 @@ function ensureAll17CropsInShop(targetList) {
           const p = state.plots[i], pObj = plotObjects[i];
           if (pObj.barGroup.visible) pObj.barGroup.lookAt(camera.position);
           if (p.lockedUntil && Date.now() >= p.lockedUntil) {
-           p.lockedUntil = 0;
+            p.lockedUntil = 0;
             needsSync = true;
-            }
+          }
 
           if (p.crop && !p.ready && !p.dead && !p.frozen) {
             const def = getShopItem(p.crop) || { growSec: 8 };
             let plotMult = mult;
             if (p.soilTier === 1) plotMult += 0.35;
             else if (p.soilTier === 2) plotMult += 0.70;
-           if (p.hasWeed) plotMult *= 0.6;
-           if (p.fertSpeed) plotMult += p.fertSpeed;
+            if (p.hasWeed) plotMult *= 0.6;
+            if (p.soilBad) plotMult *= 0.8; // ปุ๋ยปลอมย้อมแมว (prank_19): โตช้าลง 20%
+            if (Number(eff.prank_03) > nowLoop) plotMult *= 0.7; // น้ำยาหอยทาก (prank_03): โตช้าลง 30%
+            if (Number(eff.prank_06) > nowLoop) plotMult *= 0.85; // ฝูงอีกาป่วนแปลง (prank_06): โตช้าลง 15%
+            if (p.fertSpeed) plotMult += p.fertSpeed;
             plotMult = Math.max(0.1, plotMult);
             p.progress += dt * plotMult;
             if (p.progress >= def.growSec) {
               p.progress = def.growSec; p.ready = true; p.readyAt = Date.now();
               let goldChance = (p.soilTier === 2 ? 0.25 : 0);
-              if (activePets.includes('dragon')) goldChance += 0.12;
-              if (activePets.includes('bee')) goldChance += 0.15;
-              if (activePets.includes('phoenix')) goldChance += 0.15;
-              if (activePets.includes('kitsune')) goldChance += 0.25;
+              if (!isPetSick) {
+                if (activePets.includes('dragon')) goldChance += 0.12;
+                if (activePets.includes('bee')) goldChance += 0.15;
+                if (activePets.includes('phoenix')) goldChance += 0.15;
+                if (activePets.includes('kitsune')) goldChance += 0.25;
+              }
               if (!p.isGold && goldChance > 0 && Math.random() < goldChance) {
                 p.isGold = true;
               }
@@ -7455,6 +7564,17 @@ function ensureAll17CropsInShop(targetList) {
         }
         if (needsSync) { syncPlotsVisual(); scheduleAutoSave(); }
       }
+
+      // เอฟเฟกต์เขย่ากล้อง 5 วิ จากโทรโข่งไก่ขัน (prank_18)
+      if (window._cameraShakeUntil && Date.now() < window._cameraShakeUntil) {
+        if (!window._origCamPos) window._origCamPos = camera.position.clone();
+        camera.position.x = window._origCamPos.x + (Math.random() - 0.5) * 0.35;
+        camera.position.y = window._origCamPos.y + (Math.random() - 0.5) * 0.25;
+      } else if (window._origCamPos) {
+        camera.position.copy(window._origCamPos);
+        window._origCamPos = null;
+      }
+
       if (typeof updateRainbowMaterials === 'function') updateRainbowMaterials(elapsedTotal);
       renderer.render(scene, camera);
     }
@@ -9121,14 +9241,26 @@ function renderStatusCard() {
   }
 
   // 5. เช็กดีบัฟที่โดนแกล้งอยู่
-  const now = Date.now();
+ const now = Date.now();
   const effects = state.activeEffects || {};
+  const DEBUFF_NAMES = {
+    prank_03: '🐌 น้ำยาหอยทาก (พืชโตช้า 30%)',
+    prank_04: '💩 โคลนเลอะหน้าจอ',
+    prank_06: '🐦‍⬛ ฝูงอีกาป่วนแปลง (โตช้า 15%)',
+    prank_07: '🏷️ ป้ายราคาร้านค้าโดนสลับ',
+    prank_08: '🤢 สัตว์เลี้ยงปวดท้องพักงาน',
+    prank_10: '🌫️ หมอกหนาปกคลุมเกาะ',
+    prank_11: '⚡ หุ่นยนต์ควิซช็อตพัง',
+    prank_13: '🦨 ระเบิดตดเหม็นคลุ้ง',
+    prank_14: '🪤 กับดักหนูซ่อนอยู่ในสวน',
+    prank_18: '📢 โทรโข่งไก่ขันลั่นเกาะ'
+  };
   const activeDebuffs = Object.keys(effects).filter(k => Number(effects[k]) > now);
   let debuffHtml = '<span class="sc-val-good">✨ ปกติ (ไม่มีคำสาป)</span>';
   if (activeDebuffs.length > 0) {
     debuffHtml = activeDebuffs.map(k => {
       const secLeft = Math.ceil((Number(effects[k]) - now) / 1000);
-      return `<div class="sc-val-warn">⚠️ ติดสถานะ ${k} (${secLeft} วิ)</div>`;
+      return `<div class="sc-val-warn">⚠️ ${DEBUFF_NAMES[k] || k} (${secLeft} วิ)</div>`;
     }).join('');
   }
 
