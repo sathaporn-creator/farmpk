@@ -1248,6 +1248,8 @@
       padding: 5px 8px;
       margin-top: 4px;
     }
+
+   
   </style>
 
   <!-- ========================================================================= -->
@@ -1330,6 +1332,7 @@
 
 <body>
 
+  
   <!-- 3D Scene Container -->
   <div id="canvas-container"></div>
 
@@ -7482,6 +7485,14 @@ function ensureAll17CropsInShop(targetList) {
       { id: 'decor_scarecrow', category: 'decor', icon: '🌾', name: 'หุ่นไล่กาสุดเท่', buyPrice: 12000, sellPrice: 0, minLevel: 3, active: true, decorScore: 120, desc: 'ผู้พิทักษ์แปลงผัก (+120 คะแนนสวย)' },
       { id: 'decor_sakura', category: 'decor', icon: '🌸', name: 'ต้นซากุระยักษ์', buyPrice: 25000, sellPrice: 0, minLevel: 4, active: true, decorScore: 250, desc: 'ต้นซากุระสีชมพูบานสะพรั่ง (+250 คะแนนสวย)' },
       { id: 'decor_fountain', category: 'decor', icon: '⛲', name: 'บ่อน้ำพุคริสตัล', buyPrice: 50000, sellPrice: 0, minLevel: 5, active: true, decorScore: 500, desc: 'น้ำพุหรูหรากลางสวน (+500 คะแนนสวย)' },
+      { id: 'decor_wood_plank_path', category: 'decor', icon: '🌉', name: 'สะพานไม้ทางเดิน', buyPrice: 1800, sellPrice: 0, minLevel: 1, active: true, decorScore: 18, desc: 'ทางเดินไม้กระดานเชื่อมสวน (+18 คะแนนสวย)' },
+      { id: 'decor_hay_bale', category: 'decor', icon: '🌾', name: 'กองฟางทองคำ', buyPrice: 3200, sellPrice: 0, minLevel: 1, active: true, decorScore: 32, desc: 'กองฟางมัดเชือกข้างแปลงผัก (+32 คะแนนสวย)' },
+      { id: 'decor_barrel_crate', category: 'decor', icon: '🛢️', name: 'ชุดถังไม้และลังผลไม้', buyPrice: 5000, sellPrice: 0, minLevel: 2, active: true, decorScore: 50, desc: 'ถังไม้โอ๊คคู่ลังผลไม้สด (+50 คะแนนสวย)' },
+      { id: 'decor_well', category: 'decor', icon: '🪣', name: 'บ่อน้ำหินโบราณ', buyPrice: 9000, sellPrice: 0, minLevel: 3, active: true, decorScore: 90, desc: 'บ่อน้ำบาดาลมีหลังคาและถังตัก (+90 คะแนนสวย)' },
+      { id: 'decor_flower_arch', category: 'decor', icon: '🌺', name: 'ซุ้มประตูไม้เลื้อยดอกไม้', buyPrice: 16000, sellPrice: 0, minLevel: 3, active: true, decorScore: 160, desc: 'ซุ้มดอกไม้คร่อมทางเดินในสวน (+160 คะแนนสวย)' },
+      { id: 'decor_swing', category: 'decor', icon: '🎐', name: 'ชิงช้าไม้ในสวน', buyPrice: 32000, sellPrice: 0, minLevel: 4, active: true, decorScore: 320, desc: 'ชิงช้าไม้พักผ่อนชมวิวเกาะ (+320 คะแนนสวย)' },
+      { id: 'decor_gazebo', category: 'decor', icon: '🏛️', name: 'ศาลาพักผ่อนทรงโดม', buyPrice: 75000, sellPrice: 0, minLevel: 5, active: true, decorScore: 750, desc: 'ศาลาหรูหรา 4 เสาพร้อมม้านั่ง (+750 คะแนนสวย)' },
+      { id: 'decor_crystal_tree', category: 'decor', icon: '✨', name: 'ต้นไม้ผลึกเรืองแสง', buyPrice: 150000, sellPrice: 0, minLevel: 6, active: true, decorScore: 1500, desc: 'ต้นไม้เวทมนตร์เรืองแสงระดับตำนาน (+1,500 คะแนนสวย)' },
 
       // หมวดสีทาบ้านและของตกแต่ง (paint) - 1 ถัง ทาได้ 1 จุด
       { id: 'paint_pastel_pink', category: 'paint', icon: '🩷', name: 'สีชมพูพาสเทล', buyPrice: 3000, sellPrice: 0, minLevel: 1, active: true, hex: 0xff9ff3, special: 'standard', desc: '1 ถัง/1 จุด • โทนชมพูหวานละมุน' },
@@ -7655,8 +7666,103 @@ function ensureAll17CropsInShop(targetList) {
         addPart(new THREE.CylinderGeometry(0.76, 0.76, 0.3, 14), mWater, 0, 0.16, 0);
         addPart(new THREE.CylinderGeometry(0.16, 0.22, 0.85, 10), mStone, 0, 0.55, 0);
         addPart(new THREE.SphereGeometry(0.24, 10, 10), mWater, 0, 1.05, 0);
-      } else {
-        addPart(new THREE.BoxGeometry(0.6, 0.6, 0.6), mk(0xfdcb6e), 0, 0.3, 0);
+      } else if (itemId === 'decor_wood_plank_path') {
+        const mPlank = mk(0xb07d4f);
+        const mBeam = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x6e472b, flatShading: true });
+        addPart(new THREE.BoxGeometry(0.08, 0.04, 0.9), mBeam, -0.32, 0.02, 0);
+        addPart(new THREE.BoxGeometry(0.08, 0.04, 0.9), mBeam, 0.32, 0.02, 0);
+        addPart(new THREE.BoxGeometry(0.84, 0.06, 0.24), mPlank, 0, 0.045, -0.3);
+        addPart(new THREE.BoxGeometry(0.84, 0.06, 0.24), mPlank, 0, 0.045, 0);
+        addPart(new THREE.BoxGeometry(0.84, 0.06, 0.24), mPlank, 0, 0.045, 0.3);
+      } else if (itemId === 'decor_hay_bale') {
+        const mHay = mk(0xf1c40f);
+        const mHayTop = mk(0xf39c12);
+        const mStrap = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x8d5524, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.24, 0.24, 0.56, 10), mHay, -0.14, 0.24, 0.1, 0, 0, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.24, 0.24, 0.56, 10), mHay, -0.14, 0.24, -0.36, 0, 0, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.23, 0.23, 0.54, 10), mHayTop, -0.1, 0.64, -0.13, 0, 0.14, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.246, 0.246, 0.04, 10), mStrap, -0.14, 0.24, 0.1, 0, 0, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.236, 0.236, 0.04, 10), mStrap, -0.1, 0.64, -0.13, 0, 0.14, Math.PI / 2);
+      } else if (itemId === 'decor_barrel_crate') {
+        const mWood = mk(0x9c6644);
+        const mIron = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true });
+        const mCrate = mk(0xd4a373);
+        const mApple = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xef4444, flatShading: true });
+        const mOrange = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xf97316, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.22, 0.2, 0.58, 10), mWood, -0.22, 0.29, -0.05);
+        addPart(new THREE.CylinderGeometry(0.225, 0.225, 0.04, 10), mIron, -0.22, 0.45, -0.05);
+        addPart(new THREE.CylinderGeometry(0.215, 0.215, 0.04, 10), mIron, -0.22, 0.14, -0.05);
+        addPart(new THREE.BoxGeometry(0.42, 0.3, 0.42), mCrate, 0.22, 0.15, 0.12);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mApple, 0.15, 0.31, 0.06);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mApple, 0.29, 0.31, 0.08);
+        addPart(new THREE.SphereGeometry(0.085, 6, 6), mOrange, 0.18, 0.31, 0.2);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mOrange, 0.28, 0.32, 0.18);
+      } else if (itemId === 'decor_well') {
+        const mStone = mk(0x95a5a6);
+        const mWater = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x00cec9, emissive: 0x0984e3, emissiveIntensity: 0.3, flatShading: true });
+        const mWood = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x7f4f24, flatShading: true });
+        const mRoof = mk(0xd35400);
+        addPart(new THREE.CylinderGeometry(0.44, 0.48, 0.42, 10), mStone, 0, 0.21, 0);
+        addPart(new THREE.CylinderGeometry(0.34, 0.34, 0.44, 10), mWater, 0, 0.22, 0);
+        addPart(new THREE.BoxGeometry(0.08, 0.95, 0.08), mWood, -0.36, 0.68, 0);
+        addPart(new THREE.BoxGeometry(0.08, 0.95, 0.08), mWood, 0.36, 0.68, 0);
+        addPart(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), mWood, 0, 0.95, 0, 0, 0, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.1, 0.08, 0.16, 8), mWood, 0, 0.68, 0);
+        addPart(new THREE.ConeGeometry(0.58, 0.42, 4), mRoof, 0, 1.32, 0, 0, Math.PI / 4, 0);
+      } else if (itemId === 'decor_flower_arch') {
+        const mWood = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true });
+        const mLeaf = mk(0x2ecc71);
+        const mFlower1 = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xff6b81, flatShading: true });
+        const mFlower2 = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xfeca57, flatShading: true });
+        addPart(new THREE.BoxGeometry(0.1, 1.45, 0.1), mWood, -0.44, 0.725, 0);
+        addPart(new THREE.BoxGeometry(0.1, 1.45, 0.1), mWood, 0.44, 0.725, 0);
+        addPart(new THREE.BoxGeometry(1.12, 0.12, 0.14), mWood, 0, 1.48, 0);
+        addPart(new THREE.BoxGeometry(0.96, 0.08, 0.1), mWood, 0, 1.36, 0);
+        addPart(new THREE.SphereGeometry(0.2, 7, 7), mLeaf, -0.44, 1.15, 0);
+        addPart(new THREE.SphereGeometry(0.2, 7, 7), mLeaf, 0.44, 1.15, 0);
+        addPart(new THREE.SphereGeometry(0.24, 7, 7), mLeaf, -0.24, 1.54, 0);
+        addPart(new THREE.SphereGeometry(0.26, 7, 7), mLeaf, 0, 1.58, 0);
+        addPart(new THREE.SphereGeometry(0.24, 7, 7), mLeaf, 0.24, 1.54, 0);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mFlower1, -0.32, 1.56, 0.14);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mFlower2, 0, 1.62, 0.16);
+        addPart(new THREE.SphereGeometry(0.08, 6, 6), mFlower1, 0.32, 1.56, 0.14);
+      } else if (itemId === 'decor_swing') {
+        const mWood = mk(0x8d5524);
+        const mSeat = mk(0xd97706);
+        const mRope = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, flatShading: true });
+        addPart(new THREE.BoxGeometry(0.08, 1.35, 0.08), mWood, -0.46, 0.66, 0.22, -0.22, 0, 0);
+        addPart(new THREE.BoxGeometry(0.08, 1.35, 0.08), mWood, -0.46, 0.66, -0.22, 0.22, 0, 0);
+        addPart(new THREE.BoxGeometry(0.08, 1.35, 0.08), mWood, 0.46, 0.66, 0.22, -0.22, 0, 0);
+        addPart(new THREE.BoxGeometry(0.08, 1.35, 0.08), mWood, 0.46, 0.66, -0.22, 0.22, 0, 0);
+        addPart(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), mWood, 0, 1.3, 0, 0, 0, Math.PI / 2);
+        addPart(new THREE.CylinderGeometry(0.015, 0.015, 0.88, 5), mRope, -0.22, 0.86, 0);
+        addPart(new THREE.CylinderGeometry(0.015, 0.015, 0.88, 5), mRope, 0.22, 0.86, 0);
+        addPart(new THREE.BoxGeometry(0.52, 0.06, 0.24), mSeat, 0, 0.42, 0);
+      } else if (itemId === 'decor_gazebo') {
+        const mBase = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xcbd5e1, flatShading: true });
+        const mPillar = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true });
+        const mRoof = mk(0xe11d48);
+        const mGold = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xf1c40f, emissive: 0xf39c12, emissiveIntensity: 0.4, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.78, 0.84, 0.14, 8), mBase, 0, 0.07, 0);
+        [[-0.52, -0.52], [0.52, -0.52], [-0.52, 0.52], [0.52, 0.52]].forEach(([px, pz]) => {
+          addPart(new THREE.CylinderGeometry(0.06, 0.07, 1.35, 8), mPillar, px, 0.8, pz);
+        });
+        addPart(new THREE.BoxGeometry(0.7, 0.08, 0.26), mPillar, 0, 0.36, -0.35);
+        addPart(new THREE.ConeGeometry(0.95, 0.62, 8), mRoof, 0, 1.78, 0);
+        addPart(new THREE.SphereGeometry(0.1, 8, 8), mGold, 0, 2.14, 0);
+      } else if (itemId === 'decor_crystal_tree') {
+        const mTrunk = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0x475569, flatShading: true });
+        const mCrystalMain = mk(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.65 });
+        const mCrystalSub = mk(0x818cf8, { emissive: 0x4f46e5, emissiveIntensity: 0.55 });
+        const mOrb = paintId ? createPaintMaterial(paintId) : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.9, flatShading: true });
+        addPart(new THREE.CylinderGeometry(0.14, 0.26, 1.15, 7), mTrunk, 0, 0.575, 0);
+        addPart(new THREE.DodecahedronGeometry(0.56, 0), mCrystalMain, 0, 1.48, 0);
+        addPart(new THREE.DodecahedronGeometry(0.4, 0), mCrystalSub, -0.44, 1.28, 0.2);
+        addPart(new THREE.DodecahedronGeometry(0.4, 0), mCrystalSub, 0.44, 1.32, -0.18);
+        addPart(new THREE.DodecahedronGeometry(0.35, 0), mCrystalMain, 0.05, 1.85, 0.08);
+        addPart(new THREE.OctahedronGeometry(0.1, 0), mOrb, -0.62, 1.65, 0.25);
+        addPart(new THREE.OctahedronGeometry(0.1, 0), mOrb, 0.62, 1.6, -0.25);
+      } else {        addPart(new THREE.BoxGeometry(0.6, 0.6, 0.6), mk(0xfdcb6e), 0, 0.3, 0);
       }
 
       return g;
