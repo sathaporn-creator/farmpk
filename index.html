@@ -1829,11 +1829,11 @@
   dog:     { id: 'dog',     name: 'หมาบางแก้ว',       rarity: 'Epic',   icon: '🐕', color: 0xd35400, baseGrow: 0.05, baseSell: 0.15, desc: 'ไล่ขโมย 75% + ขายผักแพงขึ้น +15%' },
   bee:     { id: 'bee',     name: 'ผึ้งหลวงทองคำ',    rarity: 'Epic',   icon: '🐝', color: 0xfacc15, baseGrow: 0.15, baseSell: 0.15, desc: 'โตไว +15% + ขายแพง +15% + ผสมเกสรเสกพืชทอง' },
   owl:     { id: 'owl',     name: 'นกฮูกนักปราชญ์',   rarity: 'Epic',   icon: '🦉', color: 0xa16207, baseGrow: 0.15, baseSell: 0.10, desc: 'โตไว +15% + ขายแพง +10% + โบนัส EXP ผู้เล่น +35%' },
-  turtle:  { id: 'turtle',  name: 'เต่ามรกตโบราณ',    rarity: 'Legendary', icon: '🐢', color: 0x10b981, baseGrow: 0.15, baseSell: 0.25, desc: 'ขายแพง +25% + ฟื้นฟูดินเสื่อม & ละลายน้ำแข็งอัตโนมัติ' },
+  turtle:  { id: 'turtle',  name: 'ปูราชันย์อัคคี',    rarity: 'Legendary', icon: '🦀', color: 0x10b981, baseGrow: 0.15, baseSell: 0.25, desc: 'ขายแพง +25% + ฟื้นฟูดินเสื่อม & ละลายน้ำแข็งอัตโนมัติ' },
   dragon:  { id: 'dragon',  name: 'มังกรน้อยพังกาญจน์', rarity: 'Legendary', icon: '🐉', color: 0xff4757, baseGrow: 0.30, baseSell: 0.20, desc: 'โตไว +30% + รดน้ำอัตโนมัติ + ไล่ขโมย 95% + เกรดทอง' },
   phoenix: { id: 'phoenix', name: 'นกฟีนิกซ์เพลิงสวรรค์', rarity: 'Mythical', icon: '🔥', color: 0xff6b00, baseGrow: 0.40, baseSell: 0.35, desc: 'โตไว +40% + ขายแพง +35% + ชุบชีวิตพืชตายอัตโนมัติ!' },
-  unicorn: { id: 'unicorn', name: 'ยูนิคอร์นสายรุ้ง',   rarity: 'Mythical', icon: '🦄', color: 0xe879f9, baseGrow: 0.35, baseSell: 0.30, desc: 'โตไว +35% + ขายแพง +30% + ล้างสถานะเสียทั้งสวนอัตโนมัติ!' },
-  kitsune: { id: 'kitsune', name: 'จิ้งจอกเก้าหางเทพเจ้า', rarity: 'Divine', icon: '🦊', color: 0xf1c40f, baseGrow: 0.50, baseSell: 0.50, desc: 'โตไว +50% + ขายแพง +50% + กันขโมย 100% + เสกพืชทองรัวๆ' }
+  unicorn: { id: 'unicorn', name: 'ราชันย์ก็อบลินปีกมรกต',   rarity: 'Mythical', icon: '👑', color: 0xe879f9, baseGrow: 0.35, baseSell: 0.30, desc: 'โตไว +35% + ขายแพง +30% + ล้างสถานะเสียทั้งสวนอัตโนมัติ!' },
+  kitsune: { id: 'kitsune', name: 'จอมภูตกะโหลกทองคำ', rarity: 'Divine', icon: '💀', color: 0xf1c40f, baseGrow: 0.50, baseSell: 0.50, desc: 'โตไว +50% + ขายแพง +50% + กันขโมย 100% + เสกพืชทองรัวๆ' }
 };
 
 function getPetStats(petId, customState) {
@@ -2647,7 +2647,27 @@ function normalizePlotsArray(arr) {
       const animEntry = { wings: [], tails: [], ears: [], flapSpeed: 9, flapAmp: 0.45, wagSpeed: 7, wagAmp: 0.28 };
 
 const GLB_PET_CONFIG = {
-        chicken: { file: 'chicken.glb', targetSize: 1.75, rotY: 0 }
+        chicken: { file: 'Chicken.glb',    targetSize: 1.95, rotY: 0, anim: 'Sprint' },
+        duck:    { file: 'Duck.glb',       targetSize: 1.80, rotY: 0, anim: 'Run' },
+        rabbit:  { file: 'Rabbit.glb',     targetSize: 2.45, rotY: 0, anim: 'Run' },
+        frog:    { file: 'Frog.glb',       targetSize: 2.35, rotY: 0, anim: 'Run' },
+        dog:     { file: 'Dog.glb',        targetSize: 2.15, rotY: 0, anim: 'Run' },
+        owl:     { file: 'Cat.glb',        targetSize: 1.85, rotY: 0, anim: 'Walk' },
+        turtle:  { file: 'Crab.glb',       targetSize: 1.95, rotY: 0, anim: 'Walk' },
+        bee:     { file: 'Bee.glb',        targetSize: 2.10, rotY: 0, offsetY: 1.25, anim: 'Fast_Flying' },
+        dragon:  { file: 'Dragon.glb',     targetSize: 3.65, rotY: 0, offsetY: 1.15, anim: 'Fast_Flying' },
+        phoenix: {
+          file: 'Raven.glb',
+          targetSize: 3.80,
+          rotY: 0,
+          offsetY: 1.45,
+          anim: 'raven_flyA',
+          tintColor: 0xff5500,     // ส้มเพลิงสด
+          emissiveColor: 0xffaa00, // ออร่าทองสว่าง
+          emissiveIntensity: 0.75
+        },
+        unicorn: { file: 'Goleling.glb',   targetSize: 2.90, rotY: 0, offsetY: 1.25, anim: 'Fast_Flying' },
+        kitsune: { file: 'GhostSkull.glb', targetSize: 3.15, rotY: 0, offsetY: 1.30, anim: 'Fast_Flying' }
       };
 
       if (GLB_PET_CONFIG[petId]) {
@@ -2670,7 +2690,11 @@ const GLB_PET_CONFIG = {
 
           const holder = new THREE.Group();
           model.scale.setScalar(scale);
-          model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          model.position.set(
+            -center.x * scale,
+            (-box.min.y * scale) + (cfg.offsetY || 0),
+            -center.z * scale
+          );
           holder.rotation.y = cfg.rotY || 0;
 
           model.traverse((child) => {
@@ -2682,19 +2706,44 @@ const GLB_PET_CONFIG = {
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               mats.forEach((m) => {
                 if (!m) return;
-                if (m.map && typeof THREE.SRGBColorSpace !== 'undefined') {
-                  m.map.colorSpace = THREE.SRGBColorSpace;
-                }
                 if ('metalness' in m) m.metalness = 0.0;
-                if ('roughness' in m) m.roughness = 0.6;
-                if ('emissive' in m) {
-                  if (m.map) {
-                    m.emissive.setHex(0xffffff);
-                    m.emissiveMap = m.map;
-                  } else if (m.color) {
-                    m.emissive.copy(m.color);
+                if ('roughness' in m) m.roughness = 0.55;
+
+                if (cfg.tintColor !== undefined) {
+                  m.map = null;
+                  m.emissiveMap = null;
+                  if (m.color) m.color.setHex(cfg.tintColor);
+                  if ('emissive' in m) {
+                    m.emissive.setHex(cfg.emissiveColor !== undefined ? cfg.emissiveColor : cfg.tintColor);
+                    m.emissiveIntensity = cfg.emissiveIntensity !== undefined ? cfg.emissiveIntensity : 0.70;
                   }
-                  m.emissiveIntensity = 0.25;
+                  m.flatShading = true;
+                } else {
+                  if (m.map) {
+                    // ปิดการบีบสีมืด เพื่อให้สีตรงกับไฟล์ต้นฉบับ 100%
+                    if (typeof THREE.NoColorSpace !== 'undefined') {
+                      m.map.colorSpace = THREE.NoColorSpace;
+                    } else if (typeof THREE.LinearEncoding !== 'undefined') {
+                      m.map.encoding = THREE.LinearEncoding;
+                    }
+                    m.map.needsUpdate = true;
+                    // คงตัวคูณสีเป็นสีขาวบริสุทธิ์ ไม่ให้สีพื้นผิวดรอปลง
+                    if (m.color) m.color.setHex(0xffffff);
+                  } else if (m.color && typeof m.color.offsetHSL === 'function') {
+                    // กรณีโมเดลไม่มีรูปพื้นผิว ให้เร่งความสดและความสว่างขึ้น
+                    m.color.offsetHSL(0, 0.15, 0.08);
+                  }
+
+                  // ใช้สีของตัวโมเดลเองช่วยส่องสว่างลบเงาดำใต้ท้องและด้านหลัง
+                  if ('emissive' in m) {
+                    if (m.map) {
+                      m.emissive.setHex(0xffffff);
+                      m.emissiveMap = m.map;
+                    } else if (m.color) {
+                      m.emissive.copy(m.color);
+                    }
+                    m.emissiveIntensity = 0.38;
+                  }
                 }
                 m.needsUpdate = true;
               });
@@ -2707,15 +2756,34 @@ const GLB_PET_CONFIG = {
           if (gltf.animations && gltf.animations.length > 0) {
             if (!Array.isArray(window.petGlbMixers)) window.petGlbMixers = [];
             const mixer = new THREE.AnimationMixer(model);
-            const walkClip = gltf.animations.find(c => /walk|run|move|trot/i.test(c.name)) || gltf.animations[0];
-            mixer.clipAction(walkClip).play();
+
+            let chosenClip = null;
+            if (cfg.anim) {
+              const target = cfg.anim.toLowerCase().trim();
+              const targetAlt = target.replace(/\s+/g, '_');
+              chosenClip = gltf.animations.find(c => {
+                const n = c.name.toLowerCase().trim();
+                return n === target || n === targetAlt || n.endsWith('|' + target) || n.endsWith('|' + targetAlt);
+              }) || gltf.animations.find(c => {
+                const n = c.name.toLowerCase();
+                return n.includes(target) || n.includes(targetAlt);
+              });
+            }
+            if (!chosenClip) {
+              chosenClip = gltf.animations.find(c => /sprint|walk|run|fly|flying|hop|jump|gallop|move|trot/i.test(c.name)) || gltf.animations[0];
+            }
+
+            const action = mixer.clipAction(chosenClip);
+            action.play();
             window.petGlbMixers.push(mixer);
+            g.userData.glbAnim = { mixer, clips: gltf.animations, currentAction: action, currentName: chosenClip.name };
           }
         }, undefined, (err) => {
           console.warn('โหลดโมเดลสัตว์เลี้ยงไม่สำเร็จ:', cfg.file, err);
         });
 
-      } else if (petId === 'duck') {
+      }
+       else if (petId === 'duck') {
         const bodyMat = mat(0xfef08a), billMat = mat(0xf97316);
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.72), bodyMat);
         body.position.y = 0.38; body.castShadow = true; g.add(body);
@@ -3269,7 +3337,7 @@ const GLB_PET_CONFIG = {
     return `${id}:${st.star}:${st.level}`;
   }).join(',');
       if (currentRenderedPetId === sig) return;
-      currentRenderedPetId = sig;
+     currentRenderedPetId = sig;
 
       window.dragonAnimTargets = [];
       window.petAnimTargets = [];
@@ -3277,17 +3345,34 @@ const GLB_PET_CONFIG = {
       while (petGroup.children.length > 0) petGroup.remove(petGroup.children[0]);
       if (list.length === 0) return;
 
-      if (list.length === 1) {
-        petGroup.add(createSinglePetMesh(list[0]));
-      } else {
-        const p1 = createSinglePetMesh(list[0]);
-        p1.position.set(-0.65, 0, 0.2);
-        petGroup.add(p1);
+      // ให้ petGroup อยู่ที่จุดศูนย์กลางเกาะ เพื่อให้สัตว์เลี้ยงแต่ละตัวเดินแยกอิสระได้ทั่วเกาะ
+      petGroup.position.set(0, 0, 0);
+      petGroup.rotation.set(0, 0, 0);
 
-        const p2 = createSinglePetMesh(list[1]);
-        p2.position.set(0.65, 0, -0.2);
-        petGroup.add(p2);
-      }
+      const spawnSpots = [
+        { x: -3.2, z: 5.4 },
+        { x:  3.2, z: 5.4 }
+      ];
+
+      list.forEach((id, idx) => {
+        const petMesh = createSinglePetMesh(id);
+        const spot = spawnSpots[idx] || { x: 0, z: 5.4 };
+        petMesh.position.set(spot.x, 0.45, spot.z);
+        petMesh.userData.petId = id;
+        petMesh.userData.ai = {
+          x: spot.x,
+          z: spot.z,
+          heading: 0,
+          targetX: spot.x + (idx === 0 ? 3.5 : -3.5),
+          targetZ: 4.8,
+          pauseTimer: 0,
+          retargetTimer: 0,
+          stuckTimer: 0,
+          lastCheckX: spot.x,
+          lastCheckZ: spot.z
+        };
+        petGroup.add(petMesh);
+      });
     }
 
     // =========================================================================
@@ -6567,34 +6652,306 @@ function ensureAll17CropsInShop(targetList) {
         p.scale.setScalar(1 + t * 2); p.material.opacity = 0.72 * (1 - t);
       }
 
-      // 3D Pet Animation (รองรับ 1-2 ตัวพร้อมกัน)
+// 3D Pet Animation (รองรับ 1-2 ตัวพร้อมกัน)
       const farm = getActiveFarmData();
       const petList = Array.isArray(farm.activePets) && farm.activePets.length > 0
         ? farm.activePets
         : String(farm.activePet || '').split(',').filter(Boolean);
-      const leadPet = petList[0];
+      const validPets = petList.filter(id => id && PET_DEFS[id]);
 
-      if (leadPet && PET_DEFS[leadPet]) {
+      if (validPets.length > 0 && petGroup.children.length > 0) {
         petGroup.visible = true;
-        const fastPets = ['dog', 'unicorn', 'kitsune'];
-        const flyPets = ['dragon', 'phoenix', 'bee', 'owl'];
-        const hopPets = ['rabbit', 'frog'];
 
-        const speed = fastPets.includes(leadPet) ? 0.85 : (flyPets.includes(leadPet) ? 0.7 : 0.48);
-        const ang = elapsedTotal * speed;
-        const rx = 5.4, rz = 4.6;
-        const nx = Math.cos(ang) * rx, nz = 1.2 + Math.sin(ang) * rz;
-        petGroup.lookAt(nx, petGroup.position.y, nz);
-        petGroup.position.x = nx;
-        petGroup.position.z = nz;
+        // 1. สแกนสิ่งกีดขวางและขอบเกาะอัตโนมัติ (ข้ามแปลงปลูกและต้นพืชทั้งหมด เพื่อให้เดิน/บินบนแปลงได้)
+        if (!window._petNavCache || (elapsedTotal - window._petNavCache.time) > 3.0) {
+          const rawGround = [];
+          const rawAir = [];
+          let islandR = 11.2;
+          let islandCX = 0, islandCZ = 0;
 
-        if (flyPets.includes(leadPet)) {
-          petGroup.position.y = 1.95 + Math.sin(elapsedTotal * 4.5) * 0.28;
-        } else if (hopPets.includes(leadPet)) {
-          petGroup.position.y = 0.45 + Math.abs(Math.sin(elapsedTotal * 6)) * 0.35;
-        } else {
-          petGroup.position.y = 0.45 + Math.abs(Math.sin(elapsedTotal * 8)) * 0.08;
+          // เก็บ Group ของแปลงปลูกทั้งหมดไว้ เพื่อไม่ให้นับดินหรือต้นพืชเป็นสิ่งกีดขวาง
+          const plotRoots = new Set();
+          if (Array.isArray(plotObjects)) {
+            plotObjects.forEach(pl => {
+              if (pl && pl.group) plotRoots.add(pl.group);
+              if (pl && pl.mesh) plotRoots.add(pl.mesh);
+              if (pl && pl.isObject3D) plotRoots.add(pl);
+            });
+          }
+
+          scene.traverse((obj) => {
+            if (!obj.isMesh || !obj.visible) return;
+            let p = obj;
+            while (p) {
+              if (p === petGroup || plotRoots.has(p) || (typeof robotGroup !== 'undefined' && p === robotGroup)) return;
+              p = p.parent;
+            }
+
+            const box = new THREE.Box3().setFromObject(obj);
+            if (box.isEmpty()) return;
+            const sz = new THREE.Vector3();
+            const ctr = new THREE.Vector3();
+            box.getSize(sz);
+            box.getCenter(ctr);
+
+            // จับขนาดพื้นเกาะหลัก
+            if (sz.x > 14 && sz.x < 34 && box.max.y < 1.2) {
+              islandR = Math.max(9.2, Math.min(sz.x, sz.z) * 0.5 - 1.15);
+              islandCX = ctr.x;
+              islandCZ = ctr.z;
+              return;
+            }
+            // ข้ามพื้นน้ำ/ท้องฟ้า และวัตถุแบนติดพื้น (เช่น แผ่นหินทางเดิน)
+            if (sz.x >= 14 || sz.z >= 14) return;
+            if (box.max.y < 0.75 || box.min.y > 2.3) return;
+
+            const r = Math.min(2.6, Math.max(sz.x, sz.z) * 0.5);
+            if (r > 0.15) {
+              rawGround.push({ x: ctr.x, z: ctr.z, r });
+              // สายบินหลบเฉพาะวัตถุทรงสูง (บ้านและต้นไม้ใหญ่)
+              if (box.max.y >= 2.2) {
+                rawAir.push({ x: ctr.x, z: ctr.z, r });
+              }
+            }
+          });
+
+          if (typeof robotBasePos !== 'undefined') {
+            rawGround.push({ x: robotBasePos.x, z: robotBasePos.z, r: 0.9 });
+          }
+
+          // ยุบรวมวงสิ่งกีดขวางที่อยู่ชิดกัน (เช่น เสาป้ายซ้าย-ขวา)
+          const mergeCircles = (list) => {
+            const merged = [];
+            list.forEach(item => {
+              const hit = merged.find(m => Math.hypot(m.x - item.x, m.z - item.z) < 1.25);
+              if (hit) {
+                hit.x = (hit.x + item.x) * 0.5;
+                hit.z = (hit.z + item.z) * 0.5;
+                hit.r = Math.min(2.8, Math.max(hit.r, item.r) + 0.15);
+              } else {
+                merged.push({ x: item.x, z: item.z, r: item.r });
+              }
+            });
+            return merged;
+          };
+
+          const groundCircles = mergeCircles(rawGround);
+          const airCircles = mergeCircles(rawAir);
+
+          // เก็บขอบเขตแปลงปลูกไว้ปรับระดับความสูงเท้าสัตว์เลี้ยงไม่ให้จมดิน
+          let plotBox = null;
+          if (Array.isArray(plotObjects) && plotObjects.length > 0) {
+            const pBox = new THREE.Box3();
+            plotObjects.forEach(pl => {
+              const targetObj = pl.group || pl.mesh || pl;
+              if (targetObj && targetObj.isObject3D) pBox.expandByObject(targetObj);
+            });
+            if (!pBox.isEmpty()) {
+              plotBox = { minX: pBox.min.x, maxX: pBox.max.x, minZ: pBox.min.z, maxZ: pBox.max.z };
+            }
+          }
+
+          window._petNavCache = { time: elapsedTotal, groundCircles, airCircles, plotBox, islandR, islandCX, islandCZ };
         }
+
+        const nav = window._petNavCache;
+        const flyPets  = ['dragon', 'phoenix', 'bee', 'unicorn', 'kitsune'];
+        const fastPets = ['dog', 'chicken', 'rabbit'];
+        const slowPets = ['turtle', 'owl'];
+
+        // เช็กเฉพาะขอบเกาะกับสิ่งปลูกสร้าง/ต้นไม้ (อนุญาตให้เดินและบินบนแปลงปลูกได้)
+        const isPointBlocked = (px, pz, isFlyer, pad) => {
+          const dxI = px - nav.islandCX;
+          const dzI = pz - nav.islandCZ;
+          if ((dxI * dxI + dzI * dzI) > (nav.islandR - pad) * (nav.islandR - pad)) return true;
+
+          const list = isFlyer ? nav.airCircles : nav.groundCircles;
+          for (let i = 0; i < list.length; i++) {
+            const c = list[i];
+            const dx = px - c.x, dz = pz - c.z;
+            const minD = c.r + pad;
+            if ((dx * dx + dz * dz) < minD * minD) return true;
+          }
+          return false;
+        };
+
+        const isPathClear = (x, z, ang, dist, isFlyer, pad) => {
+          const sx = Math.sin(ang), cz = Math.cos(ang);
+          return !isPointBlocked(x + sx * dist * 0.45, z + cz * dist * 0.45, isFlyer, pad) &&
+                 !isPointBlocked(x + sx * dist * 0.80, z + cz * dist * 0.80, isFlyer, pad) &&
+                 !isPointBlocked(x + sx * dist,        z + cz * dist,        isFlyer, pad);
+        };
+
+        const pickSafeTarget = (isFlyer, pad) => {
+          for (let tries = 0; tries < 30; tries++) {
+            const a = Math.random() * Math.PI * 2;
+            const dist = (0.1 + Math.random() * 0.82) * (nav.islandR - pad);
+            const tx = nav.islandCX + Math.cos(a) * dist;
+            const tz = nav.islandCZ + Math.sin(a) * dist;
+            if (!isPointBlocked(tx, tz, isFlyer, pad + 0.15)) {
+              return { x: tx, z: tz };
+            }
+          }
+          return { x: nav.islandCX, z: nav.islandCZ };
+        };
+
+        const stepDt = Math.min(dt, 0.05);
+
+        petGroup.children.forEach((petMesh, idx) => {
+          const petId = petMesh.userData.petId || validPets[idx] || validPets[0];
+          const isFlyer = flyPets.includes(petId);
+          const pad = isFlyer ? 0.55 : 0.62;
+
+          if (!petMesh.userData.ai) {
+            const startPt = pickSafeTarget(isFlyer, pad);
+            petMesh.userData.ai = {
+              x: startPt.x, z: startPt.z, heading: 0,
+              targetX: 0, targetZ: 0, pauseTimer: 0, retargetTimer: 0,
+              stuckTimer: 0, lastCheckX: startPt.x, lastCheckZ: startPt.z, turnPref: 0
+            };
+          }
+          const ai = petMesh.userData.ai;
+
+          if (ai.turnPref === undefined) {
+            ai.turnPref = 0;
+            if (isPointBlocked(ai.x, ai.z, isFlyer, pad)) {
+              const safeStart = pickSafeTarget(isFlyer, pad);
+              ai.x = safeStart.x;
+              ai.z = safeStart.z;
+            }
+          }
+
+          // ปรับระดับพื้นให้พอดีกับแปลงปลูก (ไม่ให้เท้าจมขอบดิน)
+          const isOnPlot = nav.plotBox &&
+            ai.x >= nav.plotBox.minX && ai.x <= nav.plotBox.maxX &&
+            ai.z >= nav.plotBox.minZ && ai.z <= nav.plotBox.maxZ;
+          const groundY = isOnPlot ? 0.53 : 0.45;
+
+          // จังหวะหยุดพักชมสวนเป็นระยะ (เฉพาะสายเดินพื้น)
+          if (ai.pauseTimer > 0) {
+            ai.pauseTimer -= stepDt;
+            if (petMesh.userData.glbAnim && petMesh.userData.glbAnim.currentAction) {
+              petMesh.userData.glbAnim.currentAction.timeScale = 0.55;
+            }
+            petMesh.position.y = groundY;
+            return;
+          } else if (petMesh.userData.glbAnim && petMesh.userData.glbAnim.currentAction) {
+            petMesh.userData.glbAnim.currentAction.timeScale = 1.0;
+          }
+
+          ai.retargetTimer -= stepDt;
+          const distToTarget = Math.hypot(ai.targetX - ai.x, ai.targetZ - ai.z);
+          if (distToTarget < 0.85 || ai.retargetTimer <= 0 || isPointBlocked(ai.targetX, ai.targetZ, isFlyer, pad)) {
+            if (!isFlyer && distToTarget < 0.85 && Math.random() < 0.35) {
+              ai.pauseTimer = 1.0 + Math.random() * 1.4;
+            }
+            const nextPt = pickSafeTarget(isFlyer, pad);
+            ai.targetX = nextPt.x;
+            ai.targetZ = nextPt.z;
+            ai.retargetTimer = 5.0 + Math.random() * 5.0;
+            ai.turnPref = 0;
+          }
+
+          // เช็กการติดมุม
+          ai.stuckTimer += stepDt;
+          if (ai.stuckTimer >= 1.2) {
+            const moved = Math.hypot(ai.x - ai.lastCheckX, ai.z - ai.lastCheckZ);
+            if (moved < 0.4) {
+              const nextPt = pickSafeTarget(isFlyer, pad);
+              ai.targetX = nextPt.x;
+              ai.targetZ = nextPt.z;
+              ai.turnPref = 0;
+            }
+            ai.lastCheckX = ai.x;
+            ai.lastCheckZ = ai.z;
+            ai.stuckTimer = 0;
+          }
+
+          // หาทิศทางเดินที่เปิดโล่ง (Angle-Fan Steering)
+          const directAngle = Math.atan2(ai.targetX - ai.x, ai.targetZ - ai.z);
+          let chosenAngle = directAngle;
+
+          if (isPathClear(ai.x, ai.z, directAngle, 1.45, isFlyer, pad)) {
+            ai.turnPref = 0;
+          } else {
+            if (!ai.turnPref) {
+              const leftOpen  = isPathClear(ai.x, ai.z, directAngle + 0.65, 1.35, isFlyer, pad);
+              const rightOpen = isPathClear(ai.x, ai.z, directAngle - 0.65, 1.35, isFlyer, pad);
+              if (leftOpen && !rightOpen) ai.turnPref = 1;
+              else if (rightOpen && !leftOpen) ai.turnPref = -1;
+              else ai.turnPref = (idx % 2 === 0) ? 1 : -1;
+            }
+
+            const offsets = [0.45, 0.85, 1.25, 1.65, 2.1, 2.6];
+            let foundClear = false;
+            for (const dir of [ai.turnPref, -ai.turnPref]) {
+              for (let k = 0; k < offsets.length; k++) {
+                const testAng = directAngle + dir * offsets[k];
+                if (isPathClear(ai.x, ai.z, testAng, 1.25, isFlyer, pad)) {
+                  chosenAngle = testAng;
+                  foundClear = true;
+                  break;
+                }
+              }
+              if (foundClear) break;
+            }
+            if (!foundClear) {
+              chosenAngle = Math.atan2(nav.islandCX - ai.x, nav.islandCZ - ai.z);
+            }
+          }
+
+          // รักษาระยะห่างระหว่างสัตว์เลี้ยง 2 ตัวไม่ให้เดินซ้อนทับกัน
+          petGroup.children.forEach((otherMesh, oIdx) => {
+            if (oIdx === idx || !otherMesh.userData.ai) return;
+            const dx = ai.x - otherMesh.userData.ai.x;
+            const dz = ai.z - otherMesh.userData.ai.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 1.5 && d > 0.001) {
+              chosenAngle = Math.atan2(dx, dz);
+            }
+          });
+
+          // หันหน้าเข้าหาทิศทางที่เลือกอย่างนุ่มนวล
+          let diff = chosenAngle - ai.heading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ai.heading += diff * Math.min(1, stepDt * 6.0);
+
+          // เคลื่อนที่ไปข้างหน้า
+          const moveSpeed = isFlyer ? 2.55 : (fastPets.includes(petId) ? 2.65 : (slowPets.includes(petId) ? 1.55 : 2.05));
+          let nx = ai.x + Math.sin(ai.heading) * moveSpeed * stepDt;
+          let nz = ai.z + Math.cos(ai.heading) * moveSpeed * stepDt;
+
+          // เกราะป้องกันชั้นสุดท้าย: ดันตัวออกหากชิดสิ่งปลูกสร้างหรือขอบเกาะเกินไป
+          const activeCircles = isFlyer ? nav.airCircles : nav.groundCircles;
+          for (let i = 0; i < activeCircles.length; i++) {
+            const c = activeCircles[i];
+            const dx = nx - c.x, dz = nz - c.z;
+            const d = Math.hypot(dx, dz);
+            const minD = c.r + pad;
+            if (d < minD && d > 0.0001) {
+              nx = c.x + (dx / d) * minD;
+              nz = c.z + (dz / d) * minD;
+            }
+          }
+          const dEdge = Math.hypot(nx - nav.islandCX, nz - nav.islandCZ);
+          if (dEdge > nav.islandR - pad) {
+            nx = nav.islandCX + ((nx - nav.islandCX) / dEdge) * (nav.islandR - pad);
+            nz = nav.islandCZ + ((nz - nav.islandCZ) / dEdge) * (nav.islandR - pad);
+          }
+
+          ai.x = nx;
+          ai.z = nz;
+          petMesh.position.x = nx;
+          petMesh.position.z = nz;
+          petMesh.rotation.y = ai.heading;
+
+          if (isFlyer) {
+            petMesh.position.y = (isOnPlot ? 0.65 : 0.55) + Math.sin(elapsedTotal * 4.0 + idx * 1.7) * 0.22;
+          } else {
+            petMesh.position.y = groundY + Math.abs(Math.sin(elapsedTotal * 7.5 + idx)) * 0.03;
+          }
+        });
 
         if (Array.isArray(window.petAnimTargets)) {
           window.petAnimTargets.forEach(entry => {
@@ -6604,7 +6961,7 @@ function ensureAll17CropsInShop(targetList) {
             entry.tails.forEach(t => {
               t.mesh.rotation[t.axis] = Math.sin(elapsedTotal * t.speed) * t.amp;
             });
-           entry.ears.forEach(e => {
+            entry.ears.forEach(e => {
               e.mesh.rotation.z = e.side * 0.14 + Math.sin(elapsedTotal * 7 + e.side) * 0.1;
             });
           });
@@ -6629,7 +6986,6 @@ function ensureAll17CropsInShop(targetList) {
       } else {
         petGroup.visible = false;
       }
-      
       // Robot Animation
       if (state.robotMode !== 'idle') {
         state.robotTimer -= dt;
