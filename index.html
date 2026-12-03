@@ -9132,7 +9132,8 @@ const DEFAULT_PRICES = {
      PHASE 4: HALL OF FAME TOGGLE BUTTON & COLLAPSIBLE PANEL (Index.html)
      ========================================================================= -->
   <div id="hof-floating-root"
-    style="position:fixed;top:110px;right:12px;z-index:15;pointer-events:auto;font-family:inherit;">
+  style="display:none;position:fixed;top:110px;right:12px;pointer-events:
+    auto;font-family:inherit;">
     <!-- ปุ่มกดเปิด / ปิด แผงอนุสาวรีย์เศรษฐี -->
     <button id="btn-hof-toggle" type="button" aria-expanded="false"
     style="display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:12px;border:1px solid rgba(255,212,59,0.65);background:linear-gradient(135deg,rgba(24,30,48,0.92),rgba(48,36,16,0.92));color:#ffd43b;font-weight:700;font-size:11.5px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.35);pointer-events:auto;">
@@ -11242,7 +11243,7 @@ const FISH_CATALOG = [
     }
     /* จัดแถวปุ่ม Hall of Fame ทางขวาให้ตรงระดับเดียวกับ สเตตัสฟาร์ม ทางซ้าย */
     #hof-floating-root {
-      top: 92px !important; right: 12px !important; z-index: 875 !important;
+      top: 92px !important; right: 12px !important; z-index: 5 !important;
     }
     @media (max-width: 600px) {
       #pk-event-hud {
@@ -11797,6 +11798,23 @@ function syncResponsiveHudPositions() {
     // 1. จัดปุ่ม "Hall of Fame" (ขวาบน) ให้ตรงระดับเดียวกับ "สเตตัสฟาร์ม" (ซ้ายบน) ทั้งในคอมและมือถือ
     const statsInfo = findVisibleBox('สเตตัสฟาร์ม', 260);
     const hofRoot = document.getElementById('hof-floating-root');
+    if (hofRoot) {
+      const isChatOpen = Array.from(document.querySelectorAll('div, span')).some(el =>
+        el.children.length === 0 &&
+        el.textContent &&
+        el.textContent.includes('แชทฟาร์มพังกาญจน์') &&
+        el.offsetParent !== null
+      );
+      if (!statsInfo || isChatOpen) {
+        hofRoot.style.setProperty('display', 'none', 'important');
+        const panel = document.getElementById('hof-monument-panel');
+        const arrow = document.getElementById('hof-toggle-arrow');
+        if (panel) panel.style.display = 'none';
+        if (arrow) arrow.textContent = '▼';
+      } else {
+        hofRoot.style.removeProperty('display');
+      }
+    }
     if (statsInfo && hofRoot) {
       const targetTop = Math.round(statsInfo.rect.top);
       if (targetTop > 40 && targetTop < 220) {
@@ -12114,16 +12132,62 @@ window.claimCurrentEventReward = function() {
 })();
 
   
-    // ============================================================================
 // ============================================================================
-// 🐾 ADMIN GUARD PET CONFIG (แอดมินตั้งค่าสัตว์เฝ้าสวน: สุนัข / มังกร / จิ้งจอก)
+// 🐾 ADMIN GUARD PET CONFIG & AUTO SHOP DESCRIPTION SYNC
 // ============================================================================
 (function initAdminStealPenaltyConfig() {
   const PETS = [
-    { key: 'dog', icon: '🐕', name: 'สุนัขเฝ้าสวน', badge: 'ระดับเริ่มต้น', defCoins: 15, defPct: 0, defChance: 75, bg: '#f8fafc', border: '#cbd5e1' },
-    { key: 'dragon', icon: '🐉', name: 'มังกรเฝ้าสวน', badge: 'ระดับกลาง-สูง', defCoins: 30, defPct: 0, defChance: 95, bg: '#fffbeb', border: '#fcd34d' },
-    { key: 'kitsune', icon: '🦊', name: 'จิ้งจอกเก้าหาง', badge: 'ระดับสูงสุด (กันผ้าคลุมได้เมื่อ 100%)', defCoins: 50, defPct: 0, defChance: 100, bg: '#fff1f2', border: '#fda4af' }
+    { key: 'dog', icon: '🐕', name: 'หมาบางแก้ว', badge: 'Epic', defCoins: 15, defPct: 0, defChance: 75, bg: '#f8fafc', border: '#cbd5e1' },
+    { key: 'dragon', icon: '🐉', name: 'มังกรน้อยพังกาญจน์', badge: 'Legendary', defCoins: 30, defPct: 0, defChance: 95, bg: '#fffbeb', border: '#fcd34d' },
+    { key: 'kitsune', icon: '💀', name: 'จอมภูตกะโหลกทองคำ', badge: 'Divine (กันผ้าคลุมได้เมื่อ 100%)', defCoins: 50, defPct: 0, defChance: 100, bg: '#fefce8', border: '#eab308' }
   ];
+
+  function formatPenaltyText(coins, pct) {
+    const c = Math.max(0, Math.floor(Number(coins) || 0));
+    const p = Math.min(100, Math.max(0, Number(pct) || 0));
+    if (c > 0 && p > 0) return `ปรับ ${c.toLocaleString()} 🪙 + ${p}%`;
+    if (c > 0) return `ปรับ ${c.toLocaleString()} 🪙`;
+    if (p > 0) return `หัก ${p}%`;
+    return 'ไม่เสียค่าปรับ';
+  }
+
+  // อัปเดตคำอธิบายในร้านค้า (PET_DEFS) ให้ตรงกับค่าที่แอดมินตั้งไว้
+  window.syncGuardPetDescriptions = function(cfg) {
+    if (!cfg || typeof PET_DEFS === 'undefined') return;
+
+    const dogChance = Math.min(100, Math.max(0, Number(cfg.dogBiteChance ?? 75)));
+    const dogPen = formatPenaltyText(cfg.dogBitePenalty ?? 15, cfg.dogBitePercent ?? 0);
+    if (PET_DEFS.dog) {
+      PET_DEFS.dog.desc = `ไล่ขโมย ${dogChance}% (${dogPen}) + ขายผักแพงขึ้น +15%`;
+    }
+
+    const dragonChance = Math.min(100, Math.max(0, Number(cfg.dragonBiteChance ?? 95)));
+    const dragonPen = formatPenaltyText(cfg.dragonBitePenalty ?? 30, cfg.dragonBitePercent ?? 0);
+    if (PET_DEFS.dragon) {
+      PET_DEFS.dragon.desc = `โตไว +30% + รดน้ำอัตโนมัติ + ไล่ขโมย ${dragonChance}% (${dragonPen}) + เกรดทอง`;
+    }
+
+    const kitsuneChance = Math.min(100, Math.max(0, Number(cfg.kitsuneBiteChance ?? 100)));
+    const kitsunePen = formatPenaltyText(cfg.kitsuneBitePenalty ?? 50, cfg.kitsuneBitePercent ?? 0);
+    if (PET_DEFS.kitsune) {
+      PET_DEFS.kitsune.desc = `โตไว +50% + ขายแพง +50% + ไล่ขโมย ${kitsuneChance}% (${kitsunePen}) + เสกพืชทองรัวๆ`;
+    }
+
+    // รีเฟรชหน้าร้านค้าทันทีหากผู้เล่นกำลังเปิดดูอยู่
+    try {
+      if (typeof renderShop === 'function') renderShop();
+    } catch (e) {}
+  };
+
+  // ดึงค่าตั้งค่าล่าสุดจากฐานข้อมูลมาอัปเดตร้านค้าให้ผู้เล่นทุกคน
+  window.fetchAndSyncPetDescriptions = function() {
+    if (typeof isAppsScript === 'undefined' || !isAppsScript) return;
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.success && res.steal_penalty) {
+        window.syncGuardPetDescriptions(res.steal_penalty);
+      }
+    }).getGameSettings();
+  };
 
   function injectAdminStealTab() {
     const adminBackdrop = document.getElementById('admin-modal-backdrop');
@@ -12254,6 +12318,7 @@ window.claimCurrentEventReward = function() {
           if (elCh) elCh.value = Number(cfg[`${p.key}BiteChance`] ?? p.defChance);
         });
         updateAllPetPreviews();
+        window.syncGuardPetDescriptions(cfg);
       }
     }).getGameSettings();
   };
@@ -12270,7 +12335,8 @@ window.claimCurrentEventReward = function() {
     google.script.run.withSuccessHandler(res => {
       if (res && res.success) {
         SFX.playCoin();
-        showFloatingText('✅ บันทึกการตั้งค่าสัตว์เฝ้าสวนทั้ง 3 ชนิดเรียบร้อยแล้ว!', '#55efc4');
+        window.syncGuardPetDescriptions(payload);
+        showFloatingText('✅ บันทึกและอัปเดตข้อมูลร้านค้าเรียบร้อยแล้ว!', '#55efc4');
       } else {
         SFX.playError();
         showFloatingText((res && res.message) || '❌ บันทึกไม่สำเร็จ', '#ff5e57');
@@ -12280,8 +12346,11 @@ window.claimCurrentEventReward = function() {
 
   injectAdminStealTab();
   setInterval(injectAdminStealTab, 1000);
-})();
 
+  // ซิงค์ข้อความหน้าร้านค้าอัตโนมัติตอนเปิดเว็บ และอัปเดตเบื้องหลังทุก 30 วินาที
+  setTimeout(window.fetchAndSyncPetDescriptions, 1200);
+  setInterval(window.fetchAndSyncPetDescriptions, 30000);
+})();
 
   </script>
 
