@@ -12882,6 +12882,150 @@ window.claimCurrentEventReward = function() {
 
   </script>
 
+<!-- ================= POPUP ประกาศเปิดเกมเต็มระบบ ================= -->
+<style>
+  #launch-announce-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999999;
+    padding: 16px;
+    animation: fadeInAnnounce 0.3s ease-out;
+  }
+  #launch-announce-backdrop.hidden {
+    display: none !important;
+  }
+  .launch-announce-card {
+    background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+    border: 3px solid #f59e0b;
+    border-radius: 24px;
+    max-width: 440px;
+    width: 100%;
+    padding: 28px 24px 24px;
+    text-align: center;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(245, 158, 11, 0.2);
+    position: relative;
+    font-family: 'Prompt', 'Kanit', sans-serif;
+    animation: popUpAnnounce 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .launch-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .launch-close-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .launch-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 14px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+    box-shadow: 0 3px 10px rgba(234, 88, 12, 0.3);
+  }
+  .launch-icon {
+    font-size: 54px;
+    line-height: 1.1;
+    margin-bottom: 8px;
+  }
+  .launch-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #1e293b;
+    margin: 0 0 10px;
+  }
+  .launch-desc {
+    font-size: 15px;
+    color: #475569;
+    line-height: 1.6;
+    margin: 0 0 18px;
+  }
+  .launch-link-box {
+    background: #f8fafc;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #0284c7;
+    font-weight: 600;
+    margin-bottom: 18px;
+    word-break: break-all;
+  }
+  .launch-cta-btn {
+    display: block;
+    width: 100%;
+    padding: 14px 20px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff !important;
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-sizing: border-box;
+  }
+  .launch-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(16, 185, 129, 0.45);
+  }
+  .launch-thanks {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #64748b;
+    font-weight: 500;
+  }
+  @keyframes fadeInAnnounce {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes popUpAnnounce {
+    from { opacity: 0; transform: scale(0.88) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+</style>
+
+<div id="launch-announce-backdrop">
+  <div class="launch-announce-card">
+    <button class="launch-close-btn" onclick="document.getElementById('launch-announce-backdrop').classList.add('hidden')" title="ปิดหน้าต่าง">✕</button>
+    <div class="launch-badge">🎉 ประกาศสำคัญ</div>
+    <div class="launch-icon">🏡✨</div>
+    <h2 class="launch-title">เกมพัฒนาอย่างเต็มระบบแล้ว!</h2>
+    <p class="launch-desc">
+      พร้อมเปิดให้ทุกคนเข้ามาสร้างฟาร์มในฝันอย่างเต็มรูปแบบ<br>
+      กดลิงก์ด้านล่างเพื่อเริ่มผจญภัยใหม่ได้เลย
+    </p>
+    <div class="launch-link-box">
+      🔗 https://chill-farm.vercel.app/
+    </div>
+    <a href="https://chill-farm.vercel.app/" target="_top" class="launch-cta-btn">
+      🚀 กดลิงก์เพื่อเริ่มผจญภัยใหม่
+    </a>
+    <div class="launch-thanks">
+      💛 ขอบคุณผู้เข้าร่วมทดสอบทุกคน
+    </div>
+  </div>
+</div>
+
 </body>
 
 </html>
